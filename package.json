@@ -1,0 +1,14 @@
+{
+  "name": "codecompass",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}
