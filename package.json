@@ -8,7 +8,14 @@
   "engines": {
     "node": ">=20"
   },
+  "scripts": {
+    "test": "npm run build -w @codecompass/shared && npm run test --workspaces --if-present",
+    "check": "biome check .",
+    "fix": "biome check --write ."
+  },
   "devDependencies": {
-    "typescript": "^7.1.2"
+    "@biomejs/biome": "2.6.11",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

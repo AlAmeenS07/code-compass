@@ -1,5 +1,5 @@
-import express from "express";
 import type { HealthResponse } from "@codecompass/shared";
+import express from "express";
 
 export function createApp() {
   const app = express();

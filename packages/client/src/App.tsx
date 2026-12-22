@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { healthResponseSchema } from "@codecompass/shared";
+import { useEffect, useState } from "react";
 
 export function App() {
   const [status, setStatus] = useState("checking...");
