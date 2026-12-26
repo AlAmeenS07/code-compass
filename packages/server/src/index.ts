@@ -1,10 +1,12 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
+import { ensureIndexes } from "./db/indexes.js";
 import { closeMongo, connectToMongo } from "./db/mongo.js";
 
 async function main(): Promise<void> {
   await connectToMongo();
   console.log("Connected to MongoDB");
+  await ensureIndexes();
 
   const server = createApp().listen(env.PORT, () => {
     console.log(`Server listening on http://localhost:${env.PORT}`);
