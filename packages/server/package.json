@@ -18,8 +18,11 @@
   },
   "dependencies": {
     "@codecompass/shared": "^0.0.0",
+    "@langchain/core": "^1.5.7",
+    "@langchain/textsplitters": "^1.0.2",
     "express": "^5.3.0",
     "mongodb": "^8.0.0",
+    "ts-morph": "^29.1.1",
     "zod": "^4.6.7"
   }
 }
