@@ -7,12 +7,13 @@ export interface LineRange {
 
 export class StatementSplitter {
   split(lines: string[], { startLine, endLine }: LineRange, statementLines: number[]): LineRange[] {
+    const totals = this.runningTotals(lines);
     const ranges: LineRange[] = [];
     let start = startLine;
 
-    while (this.sizeOf(lines, start, endLine) > MAX_CHARS) {
+    while (this.sizeOf(totals, start, endLine) > MAX_CHARS) {
       const cuts = statementLines.filter((line) => line > start && line <= endLine);
-      const fitting = cuts.filter((line) => this.sizeOf(lines, start, line - 1) <= MAX_CHARS);
+      const fitting = cuts.filter((line) => this.sizeOf(totals, start, line - 1) <= MAX_CHARS);
       const cut = this.outermost(lines, fitting) ?? cuts[0];
       if (cut === undefined) break;
 
@@ -24,8 +25,13 @@ export class StatementSplitter {
     return ranges;
   }
 
-  private sizeOf(lines: string[], from: number, to: number): number {
-    return lines.slice(from - 1, to).join("\n").length;
+  private runningTotals(lines: string[]): number[] {
+    let total = 0;
+    return [0, ...lines.map((line) => (total += line.length + 1))];
+  }
+
+  private sizeOf(totals: number[], from: number, to: number): number {
+    return (totals[to] ?? 0) - (totals[from - 1] ?? 0) - 1;
   }
 
   private outermost(lines: string[], cuts: number[]): number | undefined {
