@@ -1,4 +1,4 @@
-const MAX_CHARS = 1500 * 4;
+const MAX_CHARS = 4000;
 
 export interface LineRange {
   startLine: number;

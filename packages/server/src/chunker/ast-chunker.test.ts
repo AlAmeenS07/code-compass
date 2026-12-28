@@ -79,11 +79,12 @@ export const add = (a: number, b: number): number => {
     const parts = await chunker.chunk("src/big.ts", code);
 
     expect(parts.map((p) => p.part)).toEqual([
-      { index: 1, total: 2 },
-      { index: 2, total: 2 },
+      { index: 1, total: 3 },
+      { index: 2, total: 3 },
+      { index: 3, total: 3 },
     ]);
     expect(parts.map((p) => p.content).join("\n")).toBe(code);
     expect(parts[1]?.content.startsWith(statement)).toBe(true);
-    expect(parts.map((p) => p.symbols.length)).toEqual([1, 0]);
+    expect(parts.map((p) => p.symbols.length)).toEqual([1, 0, 0]);
   });
 });

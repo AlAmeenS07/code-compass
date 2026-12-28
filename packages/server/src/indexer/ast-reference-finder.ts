@@ -36,7 +36,7 @@ export class AstReferenceFinder implements ReferenceFinder {
 
   private usageOf(id: Identifier): ReferenceDraft["usage"] {
     if (id.getFirstAncestorByKind(SyntaxKind.ImportDeclaration)) return "import";
- 
+
     const parent = id.getParent();
     if (Node.isTypeReference(parent) || Node.isExpressionWithTypeArguments(parent)) return "type";
 
