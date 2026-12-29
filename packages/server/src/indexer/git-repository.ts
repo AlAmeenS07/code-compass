@@ -1,7 +1,7 @@
 import { readFile as readFromDisk } from "node:fs/promises";
 import { join } from "node:path";
 import { type SimpleGit, simpleGit } from "simple-git";
-import type { IRepoFile, IRepository } from "./repository.js";
+import type { IRepoFile, IRepository } from "../interfaces/indexer/repository.interface.js";
 
 const CLONE_TIMEOUT_MS = 60_000;
 const MAX_BYTES = 1_000_000;

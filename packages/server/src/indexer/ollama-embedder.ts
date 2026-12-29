@@ -1,5 +1,5 @@
 import { OllamaEmbeddings } from "@langchain/ollama";
-import type { IEmbedder } from "./embedder.js";
+import type { IEmbedder } from "../interfaces/indexer/embedder.interface.js";
 
 export class OllamaEmbedder implements IEmbedder {
   readonly info: IEmbedder["info"];

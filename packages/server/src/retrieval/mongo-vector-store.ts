@@ -1,7 +1,13 @@
 import { VECTOR_INDEX } from "../db/indexes.js";
-import type { IEmbedder } from "../indexer/embedder.js";
-import { chunks as collection, type IChunkDoc } from "../models/chunk.js";
-import type { Chunk, IChunkFilter, IVectorStore, ScoredChunk } from "./vector-store.js";
+import type { IEmbedder } from "../interfaces/indexer/embedder.interface.js";
+import type { IChunkDoc } from "../interfaces/models/chunk.interface.js";
+import type {
+  Chunk,
+  IChunkFilter,
+  IVectorStore,
+  ScoredChunk,
+} from "../interfaces/retrieval/vector-store.interface.js";
+import { chunks as collection } from "../models/chunk.js";
 
 const CANDIDATES_PER_RESULT = 20;
 

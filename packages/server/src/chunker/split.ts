@@ -1,9 +1,6 @@
-const MAX_CHARS = 4000;
+import type { ILineRange } from "../interfaces/chunker/line-range.interface.js";
 
-export interface ILineRange {
-  startLine: number;
-  endLine: number;
-}
+const MAX_CHARS = 4000;
 
 export class StatementSplitter {
   split(

@@ -3,11 +3,13 @@ import type { AddRepoRequest, AddRepoResponse, RepoSource } from "@codecompass/s
 import { MongoServerError } from "mongodb";
 import pLimit from "p-limit";
 import { env } from "../config/env.js";
-import type { IIndexer } from "../indexer/indexer.js";
-import { type IRepoDoc, repos } from "../models/repo.js";
+import type { IIndexer } from "../interfaces/indexer/indexer.interface.js";
+import type { IRepoDoc } from "../interfaces/models/repo.interface.js";
+import type { IJobService } from "../interfaces/services/job-service.interface.js";
+import type { IRepoService } from "../interfaces/services/repo-service.interface.js";
+import { repos } from "../models/repo.js";
 import { AppError } from "../utils/app-error.js";
 import { HttpStatus } from "../utils/http-status.js";
-import type { IJobService, IRepoService } from "./interfaces.js";
 
 const DUPLICATE_KEY = 11000;
 

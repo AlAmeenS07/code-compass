@@ -3,28 +3,32 @@ import { extname } from "node:path";
 import { setImmediate as letOthersRun } from "node:timers/promises";
 import type { JobPhase } from "@codecompass/shared";
 import pLimit from "p-limit";
-import type { IChunkEnricher, IChunker } from "../chunker/chunker.js";
-import { files, type IFileDoc } from "../models/file.js";
+import type { IChunkEnricher } from "../interfaces/chunker/chunk-enricher.interface.js";
+import type { IChunker } from "../interfaces/chunker/chunker.interface.js";
+import type { IIndexer } from "../interfaces/indexer/indexer.interface.js";
+import type { IParsedFile } from "../interfaces/indexer/parsed-file.interface.js";
+import type { IReferenceFinder } from "../interfaces/indexer/reference-finder.interface.js";
+import type {
+  IRepoFile,
+  IRepository,
+  OpenRepository,
+} from "../interfaces/indexer/repository.interface.js";
+import type { IFileDoc } from "../interfaces/models/file.interface.js";
+import type { IReferenceDoc } from "../interfaces/models/reference.interface.js";
+import type { IRepoDoc } from "../interfaces/models/repo.interface.js";
+import type { ISymbolDoc } from "../interfaces/models/symbol.interface.js";
+import type { Chunk, IVectorStore } from "../interfaces/retrieval/vector-store.interface.js";
+import { files } from "../models/file.js";
 import { jobs } from "../models/job.js";
-import { type IReferenceDoc, references } from "../models/reference.js";
-import { type IRepoDoc, repos } from "../models/repo.js";
-import { type ISymbolDoc, symbols } from "../models/symbol.js";
-import type { Chunk, IVectorStore } from "../retrieval/vector-store.js";
-import type { IIndexer } from "./indexer.js";
-import type { IReferenceFinder } from "./reference-finder.js";
-import type { IRepoFile, IRepository, OpenRepository } from "./repository.js";
+import { references } from "../models/reference.js";
+import { repos } from "../models/repo.js";
+import { symbols } from "../models/symbol.js";
 
 const FILES_AT_ONCE = 8;
 const CHUNKS_PER_BATCH = 8;
 const BATCHES_AT_ONCE = 2;
 const MAX_FILE_ERRORS = 50;
 const MODULE_FOLDER = /(?:^|\/)(?:src|lib|packages\/[^/]+)\/(?!src\/|lib\/)([^/]+)\//;
-
-interface IParsedFile {
-  file: IFileDoc;
-  chunks: Chunk[];
-  symbols: ISymbolDoc[];
-}
 
 export class RepoIndexer implements IIndexer {
   constructor(

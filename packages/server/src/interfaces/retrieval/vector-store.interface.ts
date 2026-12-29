@@ -1,6 +1,7 @@
-import type { IChunkDoc } from "../models/chunk.js";
+import type { IChunkDoc } from "../models/chunk.interface.js";
 
 export type Chunk = Omit<IChunkDoc, "embedding">;
+
 export type ScoredChunk = Chunk & { score: number };
 
 export interface IChunkFilter {

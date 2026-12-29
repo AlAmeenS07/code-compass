@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { IChunkDraft } from "../interfaces/chunker/chunker.interface.js";
 import { ChunkEnricher } from "./chunk-enricher.js";
-import type { IChunkDraft } from "./chunker.js";
 
 const enricher = new ChunkEnricher();
 

@@ -1,4 +1,4 @@
-import type { IRepoDoc } from "../models/repo.js";
+import type { IRepoDoc } from "../models/repo.interface.js";
 
 export interface IEmbedder {
   readonly info: IRepoDoc["embedding"];

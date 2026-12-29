@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
-import type { EnrichedChunk, IChunkDraft, IChunkEnricher } from "./chunker.js";
+import type {
+  EnrichedChunk,
+  IChunkEnricher,
+} from "../interfaces/chunker/chunk-enricher.interface.js";
+import type { IChunkDraft } from "../interfaces/chunker/chunker.interface.js";
 
 export class ChunkEnricher implements IChunkEnricher {
   enrich(file: string, chunk: IChunkDraft): EnrichedChunk {

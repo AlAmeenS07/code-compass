@@ -1,5 +1,8 @@
 import { type Identifier, Node, Project, SyntaxKind } from "ts-morph";
-import type { IReferenceFinder, ReferenceDraft } from "./reference-finder.js";
+import type {
+  IReferenceFinder,
+  ReferenceDraft,
+} from "../interfaces/indexer/reference-finder.interface.js";
 
 export class AstReferenceFinder implements IReferenceFinder {
   private readonly project = new Project({

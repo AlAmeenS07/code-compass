@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
-import type { IJobService } from "../services/interfaces.js";
+import type { IJobController } from "../interfaces/controllers/job-controller.interface.js";
+import type { IJobService } from "../interfaces/services/job-service.interface.js";
 import { sendResponse } from "../utils/app-response.js";
 import { HttpStatus } from "../utils/http-status.js";
-import type { IJobController } from "./interfaces.js";
 
 export class JobController implements IJobController {
   constructor(private readonly jobService: IJobService) {}

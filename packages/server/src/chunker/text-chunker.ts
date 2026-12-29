@@ -1,5 +1,5 @@
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
-import type { IChunkDraft, IChunker } from "./chunker.js";
+import type { IChunkDraft, IChunker } from "../interfaces/chunker/chunker.interface.js";
 
 const SPLIT_OPTIONS = { chunkSize: 2000, chunkOverlap: 0 };
 

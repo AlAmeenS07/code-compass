@@ -1,13 +1,12 @@
 import { type ClassDeclaration, Node, Project, type SourceFile, type Statement } from "ts-morph";
-import type { SymbolKind } from "../models/symbol.js";
-import type { IChunkDraft, IChunker, SymbolDraft } from "./chunker.js";
+import type {
+  IChunkDraft,
+  IChunker,
+  SymbolDraft,
+} from "../interfaces/chunker/chunker.interface.js";
+import type { IFileInfo } from "../interfaces/chunker/file-info.interface.js";
+import type { SymbolKind } from "../interfaces/models/symbol.interface.js";
 import { StatementSplitter } from "./split.js";
-
-interface IFileInfo {
-  lines: string[];
-  imports: string[];
-  statementLines: number[];
-}
 
 type ChunkInfo = Pick<IChunkDraft, "symbol" | "kind" | "parent" | "symbols"> & { content?: string };
 

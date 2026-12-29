@@ -1,9 +1,10 @@
 import type { JobResponse } from "@codecompass/shared";
-import { type IJobDoc, jobs } from "../models/job.js";
+import type { IJobDoc } from "../interfaces/models/job.interface.js";
+import type { IJobService } from "../interfaces/services/job-service.interface.js";
+import { jobs } from "../models/job.js";
 import { repos } from "../models/repo.js";
 import { AppError } from "../utils/app-error.js";
 import { HttpStatus } from "../utils/http-status.js";
-import type { IJobService } from "./interfaces.js";
 
 const INTERRUPTED = "The server stopped before this job finished. Please try again.";
 

@@ -1,4 +1,4 @@
-import type { IReferenceDoc } from "../models/reference.js";
+import type { IReferenceDoc } from "../models/reference.interface.js";
 
 export type ReferenceDraft = Omit<IReferenceDoc, "_id" | "repoId" | "file">;
 
