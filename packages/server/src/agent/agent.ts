@@ -25,6 +25,7 @@ import type {
 } from "../interfaces/agent/tool.interface.js";
 import { AppError } from "../utils/app-error.js";
 import { HttpStatus } from "../utils/http-status.js";
+import { logger } from "../utils/logger.js";
 import { FINAL_ANSWER_PROMPT, SYSTEM_PROMPT } from "./system-prompt.js";
 
 const MAX_ROUNDS = 6;
@@ -113,7 +114,8 @@ export class Agent implements IAgent {
       return reply;
     } catch (error) {
       signal?.throwIfAborted();
-      console.error("Chat model failed:", error instanceof Error ? error.message : error);
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.error({ reason }, "Chat model failed");
       throw new AppError(
         HttpStatus.ServiceUnavailable,
         "MODEL_UNAVAILABLE",
@@ -145,7 +147,7 @@ export class Agent implements IAgent {
       context.signal?.throwIfAborted();
       if (error instanceof z.ZodError)
         return { content: `Invalid input: ${z.prettifyError(error)}`, sources: [] };
-      console.error(`Tool ${name} failed:`, error);
+      logger.error({ err: error, tool: name }, "Tool failed");
       return { content: "Tool failed", sources: [] };
     }
   }

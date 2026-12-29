@@ -17,6 +17,7 @@ import { jobs } from "../models/job.js";
 import { repos } from "../models/repo.js";
 import { AppError } from "../utils/app-error.js";
 import { HttpStatus } from "../utils/http-status.js";
+import { logger } from "../utils/logger.js";
 
 const DUPLICATE_KEY = 11000;
 
@@ -105,7 +106,7 @@ export class RepoService implements IRepoService {
     const { embedding } = this;
     await repos.updateOne({ _id: repo._id }, { $set: { status: "pending", embedding } });
     this.oneAtATime(() => this.indexer.run(repo, jobId, type)).catch((error: unknown) =>
-      console.error(`Job ${jobId} stopped unexpectedly:`, error),
+      logger.error({ err: error, jobId }, "Job stopped unexpectedly"),
     );
     return jobId;
   }

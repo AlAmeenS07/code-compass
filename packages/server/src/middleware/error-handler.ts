@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AppError } from "../utils/app-error.js";
 import { sendResponse } from "../utils/app-response.js";
 import { HttpStatus } from "../utils/http-status.js";
+import { logger } from "../utils/logger.js";
 
 export const notFound: RequestHandler = (req) => {
   throw new AppError(HttpStatus.NotFound, "NOT_FOUND", `No endpoint for ${req.method} ${req.path}`);
@@ -20,7 +21,7 @@ export function toAppError(error: unknown): AppError {
   if (error instanceof z.ZodError)
     return new AppError(HttpStatus.BadRequest, "INVALID_REQUEST", z.prettifyError(error));
   if (isBadBody(error)) return new AppError(error.status, "INVALID_REQUEST", error.message);
-  console.error(error);
+  logger.error({ err: error }, "Unexpected error");
   return new AppError(
     HttpStatus.InternalServerError,
     "INTERNAL_ERROR",

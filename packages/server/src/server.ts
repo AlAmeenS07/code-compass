@@ -4,24 +4,25 @@ import { jobService } from "./container/container.js";
 import { ensureIndexes } from "./db/indexes.js";
 import { closeMongo, connectToMongo } from "./db/mongo.js";
 import { apiRoutes } from "./routes/api-routes.js";
+import { logger } from "./utils/logger.js";
 
 async function main(): Promise<void> {
   await connectToMongo();
-  console.log("Connected to MongoDB");
+  logger.info("Connected to MongoDB");
   await ensureIndexes();
   await jobService.failUnfinished();
 
   const server = createApp(apiRoutes, env.CLIENT_ORIGIN).listen(env.PORT, () => {
-    console.log(`Server listening on http://localhost:${env.PORT}`);
+    logger.info(`Server listening on http://localhost:${env.PORT}`);
   });
 
   const shutdown = (signal: string): void => {
-    console.log(`${signal} received, shutting down...`);
+    logger.info(`${signal} received, shutting down...`);
     server.close(() => {
       closeMongo()
         .then(() => process.exit(0))
         .catch((err: unknown) => {
-          console.error("Error while closing MongoDB:", err);
+          logger.error({ err }, "Error while closing MongoDB");
           process.exit(1);
         });
     });
@@ -32,6 +33,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  console.error("Failed to start server:", err);
+  logger.error({ err }, "Failed to start server");
   process.exit(1);
 });
