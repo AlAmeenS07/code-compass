@@ -7,6 +7,7 @@ import { repos } from "../models/repo.js";
 import { symbols } from "../models/symbol.js";
 
 export const VECTOR_INDEX = "chunks_vector";
+export const TEXT_INDEX = "chunks_text";
 
 const searchIndexes = [
   {
@@ -28,7 +29,7 @@ const searchIndexes = [
     },
   },
   {
-    name: "chunks_text",
+    name: TEXT_INDEX,
     type: "search",
     definition: {
       mappings: {
