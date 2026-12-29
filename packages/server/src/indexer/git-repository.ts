@@ -1,9 +1,11 @@
 import { readFile as readFromDisk } from "node:fs/promises";
 import { join } from "node:path";
 import { type SimpleGit, simpleGit } from "simple-git";
+import type { ILineRange } from "../interfaces/chunker/line-range.interface.js";
 import type { IRepoFile, IRepository } from "../interfaces/indexer/repository.interface.js";
 
 const CLONE_TIMEOUT_MS = 60_000;
+const MAX_COMMITS = 10;
 const MAX_BYTES = 1_000_000;
 const WANTED = /\.(ts|tsx|js|jsx|md)$|(^|\/)package\.json$/;
 const IGNORED = /(^|\/)(node_modules|dist|build|coverage)\/|\.min\.js$/;
@@ -34,6 +36,15 @@ export class GitRepository implements IRepository {
 
   readFile(path: string): Promise<string> {
     return readFromDisk(join(this.folder, path), "utf8");
+  }
+
+  async history(path: string, lines?: ILineRange): Promise<string> {
+    const target = lines
+      ? ["--no-patch", `-L${lines.startLine},${lines.endLine}:${path}`]
+      : ["--", path];
+    const format = ["--date=short", "--format=%h | %ad | %an | %s"];
+    const output = await this.git.raw(["log", `-${MAX_COMMITS}`, ...format, ...target]);
+    return output.trim();
   }
 
   private get git(): SimpleGit {
