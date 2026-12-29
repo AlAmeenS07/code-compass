@@ -8,5 +8,6 @@ export const apiErrorSchema = z.object({
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
+export * from "./ask.js";
 export * from "./job.js";
 export * from "./repo.js";

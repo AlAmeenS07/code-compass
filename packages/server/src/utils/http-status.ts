@@ -5,5 +5,6 @@ export enum HttpStatus {
   NotFound = 404,
   Conflict = 409,
   InternalServerError = 500,
+  ServiceUnavailable = 503,
   GatewayTimeout = 504,
 }

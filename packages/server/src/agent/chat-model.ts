@@ -6,5 +6,5 @@ import type { Env } from "../config/env.js";
 export function createChatModel(env: Env): BaseChatModel {
   const model = env.CHAT_MODEL;
   if (env.CHAT_PROVIDER === "ollama") return new ChatOllama({ model, baseUrl: env.OLLAMA_URL });
-  return new ChatGoogle({ model, apiKey: env.GEMINI_API_KEY });
+  return new ChatGoogle({ model, apiKey: env.GEMINI_API_KEY, maxRetries: 2 });
 }

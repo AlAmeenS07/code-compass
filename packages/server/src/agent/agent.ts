@@ -1,11 +1,14 @@
+import type { BaseLanguageModelInput } from "@langchain/core/language_models/base";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import {
+  type AIMessageChunk,
   type BaseMessage,
   HumanMessage,
   SystemMessage,
   type ToolCall,
   ToolMessage,
 } from "@langchain/core/messages";
+import type { Runnable } from "@langchain/core/runnables";
 import { z } from "zod";
 import type { IAgent, IAgentAnswer, IToolTrace } from "../interfaces/agent/agent.interface.js";
 import type { ICitationChecker } from "../interfaces/agent/citation-checker.interface.js";
@@ -53,7 +56,7 @@ export class Agent implements IAgent {
     const seen: ISourceLines[] = [];
 
     for (let round = 1; round <= MAX_ROUNDS; round++) {
-      const reply = await modelWithTools.invoke(messages, { signal });
+      const reply = await this.askModel(modelWithTools, messages, signal);
       const toolCalls = reply.tool_calls ?? [];
       if (toolCalls.length === 0) return { ...this.citationChecker.check(reply.text, seen), trace };
 
@@ -68,7 +71,7 @@ export class Agent implements IAgent {
     }
 
     messages.push(new HumanMessage(FINAL_ANSWER_PROMPT));
-    const lastReply = await this.model.invoke(messages, { signal });
+    const lastReply = await this.askModel(this.model, messages, signal);
     return { ...this.citationChecker.check(lastReply.text, seen), trace };
   }
 
@@ -77,6 +80,25 @@ export class Agent implements IAgent {
     return this.model.bindTools(
       this.tools.map(({ name, description, schema }) => ({ name, description, schema })),
     );
+  }
+
+  private async askModel(
+    model: Runnable<BaseLanguageModelInput, AIMessageChunk>,
+    messages: BaseMessage[],
+    signal?: AbortSignal,
+  ): Promise<AIMessageChunk> {
+    try {
+      const reply = await model.invoke(messages, { signal });
+      return reply;
+    } catch (error) {
+      signal?.throwIfAborted();
+      console.error("Chat model failed:", error instanceof Error ? error.message : error);
+      throw new AppError(
+        HttpStatus.ServiceUnavailable,
+        "MODEL_UNAVAILABLE",
+        "The AI model is not available right now. Please try again later.",
+      );
+    }
   }
 
   private async callTool(call: ToolCall, context: IToolContext) {

@@ -10,6 +10,7 @@ import { AstChunker } from "../chunker/ast-chunker.js";
 import { ChunkEnricher } from "../chunker/chunk-enricher.js";
 import { TextChunker } from "../chunker/text-chunker.js";
 import { env } from "../config/env.js";
+import { AskController } from "../controllers/ask-controller.js";
 import { JobController } from "../controllers/job-controller.js";
 import { RepoController } from "../controllers/repo-controller.js";
 import { AstReferenceFinder } from "../indexer/ast-reference-finder.js";
@@ -21,6 +22,7 @@ import type { ICitationChecker } from "../interfaces/agent/citation-checker.inte
 import type { ITool } from "../interfaces/agent/tool.interface.js";
 import type { IChunkEnricher } from "../interfaces/chunker/chunk-enricher.interface.js";
 import type { IChunker } from "../interfaces/chunker/chunker.interface.js";
+import type { IAskController } from "../interfaces/controllers/ask-controller.interface.js";
 import type { IJobController } from "../interfaces/controllers/job-controller.interface.js";
 import type { IRepoController } from "../interfaces/controllers/repo-controller.interface.js";
 import type { IEmbedder } from "../interfaces/indexer/embedder.interface.js";
@@ -30,11 +32,13 @@ import type { OpenRepository } from "../interfaces/indexer/repository.interface.
 import type { IRetriever } from "../interfaces/retrieval/retriever.interface.js";
 import type { ITextSearch } from "../interfaces/retrieval/text-search.interface.js";
 import type { IVectorStore } from "../interfaces/retrieval/vector-store.interface.js";
+import type { IAskService } from "../interfaces/services/ask-service.interface.js";
 import type { IJobService } from "../interfaces/services/job-service.interface.js";
 import type { IRepoService } from "../interfaces/services/repo-service.interface.js";
 import { HybridRetriever } from "../retrieval/hybrid-retriever.js";
 import { MongoTextSearch } from "../retrieval/mongo-text-search.js";
 import { MongoVectorStore } from "../retrieval/mongo-vector-store.js";
+import { AskService } from "../services/ask-service.js";
 import { JobService } from "../services/job-service.js";
 import { RepoService } from "../services/repo-service.js";
 
@@ -69,15 +73,12 @@ const tools: ITool[] = [
   new GitHistoryTool(openRepository),
 ];
 const citationChecker: ICitationChecker = new CitationChecker();
-export const agent: IAgent = new Agent(
-  createChatModel(env),
-  tools,
-  citationChecker,
-  env.AGENT_TIMEOUT_MS,
-);
+const agent: IAgent = new Agent(createChatModel(env), tools, citationChecker, env.AGENT_TIMEOUT_MS);
 
 export const jobService: IJobService = new JobService();
 const repoService: IRepoService = new RepoService(jobService, indexer, embedder.info);
+const askService: IAskService = new AskService(agent);
 
 export const jobController: IJobController = new JobController(jobService);
 export const repoController: IRepoController = new RepoController(repoService);
+export const askController: IAskController = new AskController(askService);
