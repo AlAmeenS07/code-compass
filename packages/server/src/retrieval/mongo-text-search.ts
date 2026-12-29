@@ -1,3 +1,4 @@
+import type { Document } from "mongodb";
 import { TEXT_INDEX } from "../db/indexes.js";
 import type { ITextSearch } from "../interfaces/retrieval/text-search.interface.js";
 import type { IChunkFilter, ScoredChunk } from "../interfaces/retrieval/vector-store.interface.js";
@@ -14,7 +15,7 @@ export class MongoTextSearch implements ITextSearch {
       index: TEXT_INDEX,
       compound: {
         must: [{ text: { query, path: "searchText" } }],
-        filter: [{ equals: { path: "repoId", value: filter.repoId } }],
+        filter: this.toSearchFilter(filter),
       },
     };
     const results = await collection
@@ -29,5 +30,14 @@ export class MongoTextSearch implements ITextSearch {
       )
       .toArray();
     return results;
+  }
+
+  private toSearchFilter({ repoId, kind, module, files }: IChunkFilter): Document[] {
+    return [
+      { equals: { path: "repoId", value: repoId } },
+      ...(kind ? [{ equals: { path: "kind", value: kind } }] : []),
+      ...(module ? [{ equals: { path: "module", value: module } }] : []),
+      ...(files ? [{ in: { path: "file", value: files } }] : []),
+    ];
   }
 }

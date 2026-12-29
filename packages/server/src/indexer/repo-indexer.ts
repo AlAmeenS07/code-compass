@@ -154,13 +154,11 @@ export class RepoIndexer implements IIndexer {
         const { symbols: symbolDrafts, ...chunk } = this.enricher.enrich(file.path, draft);
         const { repoId, path, module, commitSha } = file;
         const chunkId = crypto.randomUUID();
-        const pathPrefixes = this.foldersOf(path);
         chunks.push({
           _id: chunkId,
           repoId,
           file: path,
           module,
-          pathPrefixes,
           commitSha,
           ...chunk,
         });
@@ -249,11 +247,6 @@ export class RepoIndexer implements IIndexer {
 
   private isCode({ language }: IFileDoc): boolean {
     return language !== "md" && language !== "json";
-  }
-
-  private foldersOf(path: string): string[] {
-    const folders = path.split("/").slice(0, -1);
-    return folders.map((_, i) => folders.slice(0, i + 1).join("/"));
   }
 
   private messageOf(error: unknown): string {

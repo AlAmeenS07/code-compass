@@ -7,7 +7,6 @@ export interface IChunkDoc {
   repoId: string;
   file: string;
   module: string;
-  pathPrefixes: string[];
   symbol: string | null;
   kind: ChunkKind;
   parent: string | null;

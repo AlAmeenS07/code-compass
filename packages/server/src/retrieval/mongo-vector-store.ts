@@ -1,3 +1,4 @@
+import type { Document } from "mongodb";
 import { VECTOR_INDEX } from "../db/indexes.js";
 import type { IEmbedder } from "../interfaces/indexer/embedder.interface.js";
 import type { IChunkDoc } from "../interfaces/models/chunk.interface.js";
@@ -36,7 +37,7 @@ export class MongoVectorStore implements IVectorStore {
       queryVector,
       numCandidates: k * CANDIDATES_PER_RESULT,
       limit: k,
-      filter: { repoId: filter.repoId },
+      filter: this.toMongoFilter(filter),
     };
     const results = await collection
       .aggregate<ScoredChunk>(
@@ -57,6 +58,15 @@ export class MongoVectorStore implements IVectorStore {
 
   async deleteByFile(repoId: string, file: string): Promise<void> {
     await collection.deleteMany({ repoId, file });
+  }
+
+  private toMongoFilter({ repoId, kind, module, files }: IChunkFilter): Document {
+    return {
+      repoId,
+      ...(kind && { kind }),
+      ...(module && { module }),
+      ...(files && { file: { $in: files } }),
+    };
   }
 
   private toDoc(chunk: Chunk, embedding: number[] | undefined): IChunkDoc {
