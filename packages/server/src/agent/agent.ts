@@ -8,7 +8,13 @@ import {
 } from "@langchain/core/messages";
 import { z } from "zod";
 import type { IAgent, IAgentAnswer, IToolTrace } from "../interfaces/agent/agent.interface.js";
-import type { ITool, IToolContext, IToolResult } from "../interfaces/agent/tool.interface.js";
+import type { ICitationChecker } from "../interfaces/agent/citation-checker.interface.js";
+import type {
+  ISourceLines,
+  ITool,
+  IToolContext,
+  IToolResult,
+} from "../interfaces/agent/tool.interface.js";
 import { AppError } from "../utils/app-error.js";
 import { HttpStatus } from "../utils/http-status.js";
 import { FINAL_ANSWER_PROMPT, SYSTEM_PROMPT } from "./system-prompt.js";
@@ -20,6 +26,7 @@ export class Agent implements IAgent {
   constructor(
     private readonly model: BaseChatModel,
     private readonly tools: ITool[],
+    private readonly citationChecker: ICitationChecker,
     private readonly timeoutMs: number,
   ) {}
 
@@ -42,26 +49,27 @@ export class Agent implements IAgent {
     const { signal } = context;
     const modelWithTools = this.bindTools();
     const messages: BaseMessage[] = [new SystemMessage(SYSTEM_PROMPT), new HumanMessage(question)];
-    const result: IAgentAnswer = { answer: "", trace: [], sources: [] };
+    const trace: IToolTrace[] = [];
+    const seen: ISourceLines[] = [];
 
     for (let round = 1; round <= MAX_ROUNDS; round++) {
       const reply = await modelWithTools.invoke(messages, { signal });
       const toolCalls = reply.tool_calls ?? [];
-      if (toolCalls.length === 0) return { ...result, answer: reply.text };
+      if (toolCalls.length === 0) return { ...this.citationChecker.check(reply.text, seen), trace };
 
       messages.push(reply);
       const calls = toolCalls.map((call) => this.callTool(call, context));
       const outcomes = await Promise.all(calls);
       for (const { message, step, sources } of outcomes) {
         messages.push(message);
-        result.trace.push(step);
-        result.sources.push(...sources);
+        trace.push(step);
+        seen.push(...sources);
       }
     }
 
     messages.push(new HumanMessage(FINAL_ANSWER_PROMPT));
     const lastReply = await this.model.invoke(messages, { signal });
-    return { ...result, answer: lastReply.text };
+    return { ...this.citationChecker.check(lastReply.text, seen), trace };
   }
 
   private bindTools() {

@@ -1,4 +1,4 @@
-import type { ISourceLines } from "./tool.interface.js";
+import type { ICheckedAnswer } from "./citation-checker.interface.js";
 
 export interface IToolTrace {
   tool: string;
@@ -7,10 +7,8 @@ export interface IToolTrace {
   durationMs: number;
 }
 
-export interface IAgentAnswer {
-  answer: string;
+export interface IAgentAnswer extends ICheckedAnswer {
   trace: IToolTrace[];
-  sources: ISourceLines[];
 }
 
 export interface IAgent {

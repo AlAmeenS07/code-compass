@@ -1,5 +1,6 @@
 import { Agent } from "../agent/agent.js";
 import { createChatModel } from "../agent/chat-model.js";
+import { CitationChecker } from "../agent/citation-checker.js";
 import { FindReferencesTool } from "../agent/tools/find-references-tool.js";
 import { GetSymbolTool } from "../agent/tools/get-symbol-tool.js";
 import { GitHistoryTool } from "../agent/tools/git-history-tool.js";
@@ -16,6 +17,7 @@ import { GitRepository } from "../indexer/git-repository.js";
 import { OllamaEmbedder } from "../indexer/ollama-embedder.js";
 import { RepoIndexer } from "../indexer/repo-indexer.js";
 import type { IAgent } from "../interfaces/agent/agent.interface.js";
+import type { ICitationChecker } from "../interfaces/agent/citation-checker.interface.js";
 import type { ITool } from "../interfaces/agent/tool.interface.js";
 import type { IChunkEnricher } from "../interfaces/chunker/chunk-enricher.interface.js";
 import type { IChunker } from "../interfaces/chunker/chunker.interface.js";
@@ -66,7 +68,13 @@ const tools: ITool[] = [
   new ReadFileTool(),
   new GitHistoryTool(openRepository),
 ];
-export const agent: IAgent = new Agent(createChatModel(env), tools, env.AGENT_TIMEOUT_MS);
+const citationChecker: ICitationChecker = new CitationChecker();
+export const agent: IAgent = new Agent(
+  createChatModel(env),
+  tools,
+  citationChecker,
+  env.AGENT_TIMEOUT_MS,
+);
 
 export const jobService: IJobService = new JobService();
 const repoService: IRepoService = new RepoService(jobService, indexer, embedder.info);
