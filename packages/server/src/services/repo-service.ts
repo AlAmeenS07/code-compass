@@ -1,5 +1,11 @@
 import { basename, isAbsolute, resolve } from "node:path";
-import type { AddRepoRequest, AddRepoResponse, JobType, RepoSource } from "@codecompass/shared";
+import type {
+  AddRepoRequest,
+  AddRepoResponse,
+  JobType,
+  RepoResponse,
+  RepoSource,
+} from "@codecompass/shared";
 import { MongoServerError } from "mongodb";
 import pLimit from "p-limit";
 import { env } from "../config/env.js";
@@ -7,6 +13,7 @@ import type { IIndexer } from "../interfaces/indexer/indexer.interface.js";
 import type { IRepoDoc } from "../interfaces/models/repo.interface.js";
 import type { IJobService } from "../interfaces/services/job-service.interface.js";
 import type { IRepoService } from "../interfaces/services/repo-service.interface.js";
+import { jobs } from "../models/job.js";
 import { repos } from "../models/repo.js";
 import { AppError } from "../utils/app-error.js";
 import { HttpStatus } from "../utils/http-status.js";
@@ -38,11 +45,21 @@ export class RepoService implements IRepoService {
     }
   }
 
+  async list(): Promise<RepoResponse[]> {
+    const docs = await repos.find().sort({ createdAt: -1 }).toArray();
+    return docs.map((repo) => this.toResponse(repo));
+  }
+
+  async remove(repoId: string): Promise<void> {
+    const repo = await this.findIdle(repoId);
+    await this.indexer.remove(repo);
+    await jobs.deleteMany({ repoId });
+    // The repo goes last, so it can be deleted again if an earlier step fails.
+    await repos.deleteOne({ _id: repoId });
+  }
+
   async sync(repoId: string): Promise<AddRepoResponse> {
-    const repo = await repos.findOne({ _id: repoId });
-    if (!repo)
-      throw new AppError(HttpStatus.NotFound, "REPO_NOT_FOUND", "No repository with this ID");
-    if (repo.status === "pending" || repo.status === "indexing") throw this.busy();
+    const repo = await this.findIdle(repoId);
     if (!repo.lastIndexedSha)
       throw new AppError(
         HttpStatus.Conflict,
@@ -58,6 +75,29 @@ export class RepoService implements IRepoService {
     } catch (error) {
       throw this.isDuplicate(error) ? this.busy() : error;
     }
+  }
+
+  private async findIdle(repoId: string): Promise<IRepoDoc> {
+    const repo = await repos.findOne({ _id: repoId });
+    if (!repo)
+      throw new AppError(HttpStatus.NotFound, "REPO_NOT_FOUND", "No repository with this ID");
+    if (repo.status === "pending" || repo.status === "indexing") throw this.busy();
+    return repo;
+  }
+
+  private toResponse(repo: IRepoDoc): RepoResponse {
+    return {
+      id: repo._id,
+      name: repo.name,
+      source: repo.source,
+      branch: repo.branch,
+      status: repo.status,
+      lastIndexedSha: repo.lastIndexedSha,
+      stats: repo.stats,
+      lastError: repo.lastError,
+      createdAt: repo.createdAt.toISOString(),
+      lastIndexedAt: repo.lastIndexedAt?.toISOString() ?? null,
+    };
   }
 
   private async startJob(repo: IRepoDoc, type: JobType): Promise<string> {

@@ -45,12 +45,20 @@ export class RepoIndexer implements IIndexer {
 
   async run(repo: IRepoDoc, jobId: string, type: JobType): Promise<void> {
     try {
-      if (type === "index") await this.clear(repo);
+      if (type === "index") {
+        await repos.updateOne({ _id: repo._id }, { $set: { lastIndexedSha: null } });
+        await this.remove(repo);
+      }
       await this.index(repo, jobId, type);
     } catch (error) {
       if (type === "index") await this.removeData(repo._id);
       await this.fail(repo._id, jobId, this.messageOf(error));
     }
+  }
+
+  async remove({ _id, localPath }: IRepoDoc): Promise<void> {
+    await this.removeData(_id);
+    await rm(localPath, { recursive: true, force: true });
   }
 
   private async index(repo: IRepoDoc, jobId: string, type: JobType): Promise<void> {
@@ -103,12 +111,6 @@ export class RepoIndexer implements IIndexer {
       { _id: jobId },
       { $set: { status: "succeeded", phase: "done", result, finishedAt: now } },
     );
-  }
-
-  private async clear({ _id, localPath }: IRepoDoc): Promise<void> {
-    await repos.updateOne({ _id }, { $set: { lastIndexedSha: null } });
-    await this.removeData(_id);
-    await rm(localPath, { recursive: true, force: true });
   }
 
   private addressOf({ source }: IRepoDoc): string {

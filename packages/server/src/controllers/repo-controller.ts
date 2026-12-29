@@ -14,6 +14,17 @@ export class RepoController implements IRepoController {
     sendResponse(res, HttpStatus.Accepted, result);
   };
 
+  list = async (_req: Request, res: Response): Promise<void> => {
+    const repos = await this.repoService.list();
+    sendResponse(res, HttpStatus.Ok, repos);
+  };
+
+  remove = async (req: Request, res: Response): Promise<void> => {
+    const { id } = repoParamsSchema.parse(req.params);
+    await this.repoService.remove(id);
+    res.status(HttpStatus.NoContent).end();
+  };
+
   sync = async (req: Request, res: Response): Promise<void> => {
     const { id } = repoParamsSchema.parse(req.params);
     const result = await this.repoService.sync(id);

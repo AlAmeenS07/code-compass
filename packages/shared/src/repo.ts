@@ -20,6 +20,20 @@ export const addRepoRequestSchema = z
   });
 export type AddRepoRequest = z.infer<typeof addRepoRequestSchema>;
 
+export const repoResponseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  source: repoSourceSchema,
+  branch: z.string().nullable(),
+  status: repoStatusSchema,
+  lastIndexedSha: z.string().nullable(),
+  stats: z.object({ files: z.number(), chunks: z.number(), symbols: z.number() }),
+  lastError: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  lastIndexedAt: z.iso.datetime().nullable(),
+});
+export type RepoResponse = z.infer<typeof repoResponseSchema>;
+
 export const repoParamsSchema = z.object({ id: z.uuid() });
 
 export const addRepoResponseSchema = z.object({ repoId: z.string(), jobId: z.string() });
