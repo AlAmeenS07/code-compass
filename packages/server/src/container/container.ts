@@ -38,6 +38,7 @@ import type { IRepoService } from "../interfaces/services/repo-service.interface
 import { HybridRetriever } from "../retrieval/hybrid-retriever.js";
 import { MongoTextSearch } from "../retrieval/mongo-text-search.js";
 import { MongoVectorStore } from "../retrieval/mongo-vector-store.js";
+import { RerankingRetriever } from "../retrieval/reranking-retriever.js";
 import { AskService } from "../services/ask-service.js";
 import { JobService } from "../services/job-service.js";
 import { RepoService } from "../services/repo-service.js";
@@ -54,7 +55,11 @@ const embedder: IEmbedder = new OllamaEmbedder(
 );
 const vectorStore: IVectorStore = new MongoVectorStore(embedder);
 const textSearch: ITextSearch = new MongoTextSearch();
-const retriever: IRetriever = new HybridRetriever(vectorStore, textSearch);
+const chatModel = createChatModel(env);
+const hybridRetriever: IRetriever = new HybridRetriever(vectorStore, textSearch);
+const retriever: IRetriever = env.RERANK
+  ? new RerankingRetriever(hybridRetriever, chatModel)
+  : hybridRetriever;
 
 const indexer: IIndexer = new RepoIndexer(
   openRepository,
@@ -73,7 +78,7 @@ const tools: ITool[] = [
   new GitHistoryTool(openRepository),
 ];
 const citationChecker: ICitationChecker = new CitationChecker();
-const agent: IAgent = new Agent(createChatModel(env), tools, citationChecker, env.AGENT_TIMEOUT_MS);
+const agent: IAgent = new Agent(chatModel, tools, citationChecker, env.AGENT_TIMEOUT_MS);
 
 export const jobService: IJobService = new JobService();
 const repoService: IRepoService = new RepoService(jobService, indexer, embedder.info);

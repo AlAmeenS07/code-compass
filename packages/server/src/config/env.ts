@@ -13,6 +13,7 @@ const envSchema = z
     CHAT_PROVIDER: z.enum(["gemini", "ollama"]).default("gemini"),
     CHAT_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
     GEMINI_API_KEY: z.string().optional(),
+    RERANK: z.stringbool().default(false),
     AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
   })
   .refine((env) => env.CHAT_PROVIDER !== "gemini" || env.GEMINI_API_KEY, {
