@@ -4,6 +4,7 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: z.coerce.number().int().positive().default(4000),
+    CLIENT_ORIGIN: z.url({ protocol: /^https?$/ }).default("http://localhost:5173"),
     MONGODB_URI: z.url({ protocol: /^mongodb(\+srv)?$/ }),
     DATA_DIR: z.string().min(1).default("../../data"),
     OLLAMA_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:11434"),

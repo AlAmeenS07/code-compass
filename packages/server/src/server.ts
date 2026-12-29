@@ -11,7 +11,7 @@ async function main(): Promise<void> {
   await ensureIndexes();
   await jobService.failUnfinished();
 
-  const server = createApp(apiRoutes).listen(env.PORT, () => {
+  const server = createApp(apiRoutes, env.CLIENT_ORIGIN).listen(env.PORT, () => {
     console.log(`Server listening on http://localhost:${env.PORT}`);
   });
 
