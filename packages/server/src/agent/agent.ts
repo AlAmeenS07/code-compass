@@ -1,0 +1,116 @@
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import {
+  type BaseMessage,
+  HumanMessage,
+  SystemMessage,
+  type ToolCall,
+  ToolMessage,
+} from "@langchain/core/messages";
+import { z } from "zod";
+import type { IAgent, IAgentAnswer, IToolTrace } from "../interfaces/agent/agent.interface.js";
+import type { ITool, IToolContext, IToolResult } from "../interfaces/agent/tool.interface.js";
+import { AppError } from "../utils/app-error.js";
+import { HttpStatus } from "../utils/http-status.js";
+import { FINAL_ANSWER_PROMPT, SYSTEM_PROMPT } from "./system-prompt.js";
+
+const MAX_ROUNDS = 6;
+const MAX_SUMMARY_CHARS = 200;
+
+export class Agent implements IAgent {
+  constructor(
+    private readonly model: BaseChatModel,
+    private readonly tools: ITool[],
+    private readonly timeoutMs: number,
+  ) {}
+
+  async ask(question: string, repoId: string, signal?: AbortSignal): Promise<IAgentAnswer> {
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), this.timeoutMs);
+    const stop = signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal;
+    try {
+      const answer = await this.runLoop(question, { repoId, signal: stop });
+      return answer;
+    } catch (error) {
+      if (timeout.signal.aborted) throw this.timedOut();
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async runLoop(question: string, context: IToolContext): Promise<IAgentAnswer> {
+    const { signal } = context;
+    const modelWithTools = this.bindTools();
+    const messages: BaseMessage[] = [new SystemMessage(SYSTEM_PROMPT), new HumanMessage(question)];
+    const result: IAgentAnswer = { answer: "", trace: [], sources: [] };
+
+    for (let round = 1; round <= MAX_ROUNDS; round++) {
+      const reply = await modelWithTools.invoke(messages, { signal });
+      const toolCalls = reply.tool_calls ?? [];
+      if (toolCalls.length === 0) return { ...result, answer: reply.text };
+
+      messages.push(reply);
+      const calls = toolCalls.map((call) => this.callTool(call, context));
+      const outcomes = await Promise.all(calls);
+      for (const { message, step, sources } of outcomes) {
+        messages.push(message);
+        result.trace.push(step);
+        result.sources.push(...sources);
+      }
+    }
+
+    messages.push(new HumanMessage(FINAL_ANSWER_PROMPT));
+    const lastReply = await this.model.invoke(messages, { signal });
+    return { ...result, answer: lastReply.text };
+  }
+
+  private bindTools() {
+    if (!this.model.bindTools) throw new Error("This chat model cannot use tools");
+    return this.model.bindTools(
+      this.tools.map(({ name, description, schema }) => ({ name, description, schema })),
+    );
+  }
+
+  private async callTool(call: ToolCall, context: IToolContext) {
+    const startedAt = performance.now();
+    const toolResult = await this.runTool(call, context);
+    const durationMs = Math.round(performance.now() - startedAt);
+
+    const { content, sources } = toolResult;
+    const summary = this.summarize(toolResult);
+    const step: IToolTrace = { tool: call.name, input: call.args, summary, durationMs };
+    const message = new ToolMessage({ content, name: call.name, tool_call_id: call.id ?? "" });
+    return { message, step, sources };
+  }
+
+  private async runTool({ name, args }: ToolCall, context: IToolContext): Promise<IToolResult> {
+    const tool = this.tools.find((candidate) => candidate.name === name);
+    if (!tool) return { content: `Unknown tool: ${name}`, sources: [] };
+    try {
+      const toolResult = await tool.run(args, context);
+      return toolResult;
+    } catch (error) {
+      context.signal?.throwIfAborted();
+      if (error instanceof z.ZodError)
+        return { content: `Invalid input: ${z.prettifyError(error)}`, sources: [] };
+      console.error(`Tool ${name} failed:`, error);
+      return { content: "Tool failed", sources: [] };
+    }
+  }
+
+  private summarize({ content, sources }: IToolResult): string {
+    const ranges = sources.map(
+      ({ file, startLine, endLine }) => `${file}:L${startLine}-L${endLine}`,
+    );
+    const text = ranges.length > 0 ? ranges.join(", ") : content;
+    return text.slice(0, MAX_SUMMARY_CHARS);
+  }
+
+  private timedOut(): AppError {
+    return new AppError(
+      HttpStatus.GatewayTimeout,
+      "AGENT_TIMEOUT",
+      `No answer within ${this.timeoutMs / 1000} seconds`,
+    );
+  }
+}
