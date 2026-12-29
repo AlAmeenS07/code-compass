@@ -12,15 +12,15 @@ export const notFound: RequestHandler = (req) => {
 export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   if (res.headersSent) return next(error);
   const { status, code, message } = toAppError(error);
-  if (status === HttpStatus.InternalServerError) console.error(error);
   sendResponse<ApiError>(res, status, { error: { code, message } });
 };
 
-function toAppError(error: unknown): AppError {
+export function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
   if (error instanceof z.ZodError)
     return new AppError(HttpStatus.BadRequest, "INVALID_REQUEST", z.prettifyError(error));
   if (isBadBody(error)) return new AppError(error.status, "INVALID_REQUEST", error.message);
+  console.error(error);
   return new AppError(
     HttpStatus.InternalServerError,
     "INTERNAL_ERROR",

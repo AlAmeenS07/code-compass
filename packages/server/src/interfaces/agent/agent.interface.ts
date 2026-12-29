@@ -1,3 +1,4 @@
+import type { AskProgressEvent } from "@codecompass/shared";
 import type { ICheckedAnswer } from "./citation-checker.interface.js";
 
 export interface IToolTrace {
@@ -11,6 +12,13 @@ export interface IAgentAnswer extends ICheckedAnswer {
   trace: IToolTrace[];
 }
 
+export type OnProgress = (event: AskProgressEvent) => void;
+
 export interface IAgent {
-  ask(question: string, repoId: string, signal?: AbortSignal): Promise<IAgentAnswer>;
+  ask(
+    question: string,
+    repoId: string,
+    signal?: AbortSignal,
+    onProgress?: OnProgress,
+  ): Promise<IAgentAnswer>;
 }

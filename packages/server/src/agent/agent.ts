@@ -10,7 +10,12 @@ import {
 } from "@langchain/core/messages";
 import type { Runnable } from "@langchain/core/runnables";
 import { z } from "zod";
-import type { IAgent, IAgentAnswer, IToolTrace } from "../interfaces/agent/agent.interface.js";
+import type {
+  IAgent,
+  IAgentAnswer,
+  IToolTrace,
+  OnProgress,
+} from "../interfaces/agent/agent.interface.js";
 import type { ICitationChecker } from "../interfaces/agent/citation-checker.interface.js";
 import type {
   ISourceLines,
@@ -33,12 +38,17 @@ export class Agent implements IAgent {
     private readonly timeoutMs: number,
   ) {}
 
-  async ask(question: string, repoId: string, signal?: AbortSignal): Promise<IAgentAnswer> {
+  async ask(
+    question: string,
+    repoId: string,
+    signal?: AbortSignal,
+    onProgress?: OnProgress,
+  ): Promise<IAgentAnswer> {
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), this.timeoutMs);
     const stop = signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal;
     try {
-      const answer = await this.runLoop(question, { repoId, signal: stop });
+      const answer = await this.runLoop(question, { repoId, signal: stop }, onProgress);
       return answer;
     } catch (error) {
       if (timeout.signal.aborted) throw this.timedOut();
@@ -48,7 +58,11 @@ export class Agent implements IAgent {
     }
   }
 
-  private async runLoop(question: string, context: IToolContext): Promise<IAgentAnswer> {
+  private async runLoop(
+    question: string,
+    context: IToolContext,
+    onProgress?: OnProgress,
+  ): Promise<IAgentAnswer> {
     const { signal } = context;
     const modelWithTools = this.bindTools();
     const messages: BaseMessage[] = [new SystemMessage(SYSTEM_PROMPT), new HumanMessage(question)];
@@ -56,12 +70,12 @@ export class Agent implements IAgent {
     const seen: ISourceLines[] = [];
 
     for (let round = 1; round <= MAX_ROUNDS; round++) {
-      const reply = await this.askModel(modelWithTools, messages, signal);
+      const reply = await this.askModel(modelWithTools, messages, signal, onProgress);
       const toolCalls = reply.tool_calls ?? [];
       if (toolCalls.length === 0) return { ...this.citationChecker.check(reply.text, seen), trace };
 
       messages.push(reply);
-      const calls = toolCalls.map((call) => this.callTool(call, context));
+      const calls = toolCalls.map((call) => this.callTool(call, context, onProgress));
       const outcomes = await Promise.all(calls);
       for (const { message, step, sources } of outcomes) {
         messages.push(message);
@@ -71,7 +85,7 @@ export class Agent implements IAgent {
     }
 
     messages.push(new HumanMessage(FINAL_ANSWER_PROMPT));
-    const lastReply = await this.askModel(this.model, messages, signal);
+    const lastReply = await this.askModel(this.model, messages, signal, onProgress);
     return { ...this.citationChecker.check(lastReply.text, seen), trace };
   }
 
@@ -86,9 +100,16 @@ export class Agent implements IAgent {
     model: Runnable<BaseLanguageModelInput, AIMessageChunk>,
     messages: BaseMessage[],
     signal?: AbortSignal,
+    onProgress?: OnProgress,
   ): Promise<AIMessageChunk> {
     try {
-      const reply = await model.invoke(messages, { signal });
+      const stream = await model.stream(messages, { signal });
+      let reply: AIMessageChunk | undefined;
+      for await (const chunk of stream) {
+        if (chunk.text) onProgress?.({ type: "token", data: { text: chunk.text } });
+        reply = reply ? reply.concat(chunk) : chunk;
+      }
+      if (!reply) throw new Error("The reply was empty");
       return reply;
     } catch (error) {
       signal?.throwIfAborted();
@@ -101,7 +122,7 @@ export class Agent implements IAgent {
     }
   }
 
-  private async callTool(call: ToolCall, context: IToolContext) {
+  private async callTool(call: ToolCall, context: IToolContext, onProgress?: OnProgress) {
     const startedAt = performance.now();
     const toolResult = await this.runTool(call, context);
     const durationMs = Math.round(performance.now() - startedAt);
@@ -109,6 +130,7 @@ export class Agent implements IAgent {
     const { content, sources } = toolResult;
     const summary = this.summarize(toolResult);
     const step: IToolTrace = { tool: call.name, input: call.args, summary, durationMs };
+    onProgress?.({ type: "tool", data: step });
     const message = new ToolMessage({ content, name: call.name, tool_call_id: call.id ?? "" });
     return { message, step, sources };
   }
