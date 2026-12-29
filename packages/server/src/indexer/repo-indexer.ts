@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import { extname } from "node:path";
 import { setImmediate as letOthersRun } from "node:timers/promises";
-import type { JobPhase } from "@codecompass/shared";
+import type { JobPhase, JobType } from "@codecompass/shared";
 import pLimit from "p-limit";
 import type { IChunkEnricher } from "../interfaces/chunker/chunk-enricher.interface.js";
 import type { IChunker } from "../interfaces/chunker/chunker.interface.js";
@@ -9,6 +9,7 @@ import type { IIndexer } from "../interfaces/indexer/indexer.interface.js";
 import type { IParsedFile } from "../interfaces/indexer/parsed-file.interface.js";
 import type { IReferenceFinder } from "../interfaces/indexer/reference-finder.interface.js";
 import type {
+  IFileDiff,
   IRepoFile,
   IRepository,
   OpenRepository,
@@ -18,11 +19,13 @@ import type { IReferenceDoc } from "../interfaces/models/reference.interface.js"
 import type { IRepoDoc } from "../interfaces/models/repo.interface.js";
 import type { ISymbolDoc } from "../interfaces/models/symbol.interface.js";
 import type { Chunk, IVectorStore } from "../interfaces/retrieval/vector-store.interface.js";
+import { chunks as chunkCollection } from "../models/chunk.js";
 import { files } from "../models/file.js";
 import { jobs } from "../models/job.js";
 import { references } from "../models/reference.js";
 import { repos } from "../models/repo.js";
 import { symbols } from "../models/symbol.js";
+import { diffFiles } from "./diff-files.js";
 
 const FILES_AT_ONCE = 8;
 const CHUNKS_PER_BATCH = 8;
@@ -40,40 +43,47 @@ export class RepoIndexer implements IIndexer {
     private readonly store: IVectorStore,
   ) {}
 
-  async run(repo: IRepoDoc, jobId: string): Promise<void> {
+  async run(repo: IRepoDoc, jobId: string, type: JobType): Promise<void> {
     try {
-      await this.index(repo, jobId);
+      if (type === "index") await this.clear(repo);
+      await this.index(repo, jobId, type);
     } catch (error) {
+      if (type === "index") await this.removeData(repo._id);
       await this.fail(repo._id, jobId, this.messageOf(error));
     }
   }
 
-  private async index(repo: IRepoDoc, jobId: string): Promise<void> {
+  private async index(repo: IRepoDoc, jobId: string, type: JobType): Promise<void> {
     const repoId = repo._id;
     await jobs.updateOne({ _id: jobId }, { $set: { status: "running", startedAt: new Date() } });
     await repos.updateOne({ _id: repoId }, { $set: { status: "indexing", updatedAt: new Date() } });
 
     await this.setPhase(jobId, "cloning");
-    await this.removeData(repoId);
-    const repository = await this.cloneFresh(repo);
+    const repository = this.openRepository(repo.localPath);
+    if (type === "index") await repository.clone(this.addressOf(repo));
+    else await repository.pull();
     const commitSha = await repository.headSha();
     const branch = await repository.branch();
 
     await this.setPhase(jobId, "parsing");
-    const parsed = await this.parseFiles(repository, repoId, jobId, commitSha);
+    const diff = await this.compareFiles(repository, repoId);
+    await this.removeOldData(repoId, diff.unchanged);
+    const changed = [...diff.added, ...diff.updated];
+    const parsed = await this.parseFiles(repository, changed, repoId, jobId, commitSha);
     const chunks = parsed.flatMap((p) => p.chunks);
     const foundSymbols = parsed.flatMap((p) => p.symbols);
-    const foundReferences = await this.findReferences(parsed, foundSymbols);
 
     await this.setPhase(jobId, "embedding");
     await this.embedChunks(chunks, jobId);
 
     await this.setPhase(jobId, "saving");
-    if (parsed.length > 0) await files.insertMany(parsed.map((p) => p.file));
     if (foundSymbols.length > 0) await symbols.insertMany(foundSymbols);
-    if (foundReferences.length > 0) await references.insertMany(foundReferences);
+    // Files go last: a saved file means that all its other data was saved too.
+    if (parsed.length > 0) await files.insertMany(parsed.map((p) => p.file));
+    await this.rebuildReferences(repoId);
 
-    const indexed = parsed.filter((p) => p.file.status === "indexed").length;
+    const stats = await this.countData(repoId);
+    const result = this.countChanges(diff, parsed);
     const now = new Date();
     await repos.updateOne(
       { _id: repoId },
@@ -82,34 +92,60 @@ export class RepoIndexer implements IIndexer {
           status: "ready",
           branch,
           lastIndexedSha: commitSha,
-          stats: { files: indexed, chunks: chunks.length, symbols: foundSymbols.length },
+          stats,
           lastError: null,
           lastIndexedAt: now,
           updatedAt: now,
         },
       },
     );
-    const result = { added: indexed, updated: 0, deleted: 0, skipped: parsed.length - indexed };
     await jobs.updateOne(
       { _id: jobId },
       { $set: { status: "succeeded", phase: "done", result, finishedAt: now } },
     );
   }
 
-  private async cloneFresh({ source, localPath }: IRepoDoc): Promise<IRepository> {
+  private async clear({ _id, localPath }: IRepoDoc): Promise<void> {
+    await repos.updateOne({ _id }, { $set: { lastIndexedSha: null } });
+    await this.removeData(_id);
     await rm(localPath, { recursive: true, force: true });
-    const repository = this.openRepository(localPath);
-    await repository.clone(source.type === "url" ? source.url : source.path);
-    return repository;
+  }
+
+  private addressOf({ source }: IRepoDoc): string {
+    return source.type === "url" ? source.url : source.path;
+  }
+
+  private async compareFiles(repository: IRepository, repoId: string): Promise<IFileDiff> {
+    const current = await repository.listFiles();
+    const docs = await files
+      .find({ repoId })
+      .project<Omit<IFileDoc, "content">>({ content: 0 })
+      .toArray();
+    // A file that failed last time gets no fingerprint, so it is tried again.
+    const saved = docs.map(({ path, blobSha, status }) => ({
+      path,
+      blobSha: status === "indexed" ? blobSha : "",
+    }));
+    return diffFiles(saved, current);
+  }
+
+  private async removeOldData(repoId: string, unchanged: IRepoFile[]): Promise<void> {
+    const keep = unchanged.map(({ path }) => path);
+    const filesWithChunks = await chunkCollection.distinct("file", { repoId });
+    const kept = new Set(keep);
+    for (const file of filesWithChunks)
+      if (!kept.has(file)) await this.store.deleteByFile(repoId, file);
+    await symbols.deleteMany({ repoId, file: { $nin: keep } });
+    await files.deleteMany({ repoId, path: { $nin: keep } });
   }
 
   private async parseFiles(
     repository: IRepository,
+    listed: IRepoFile[],
     repoId: string,
     jobId: string,
     commitSha: string,
   ): Promise<IParsedFile[]> {
-    const listed = await repository.listFiles();
     await jobs.updateOne({ _id: jobId }, { $set: { "progress.totalFiles": listed.length } });
 
     const limit = pLimit(FILES_AT_ONCE);
@@ -183,19 +219,42 @@ export class RepoIndexer implements IIndexer {
     );
   }
 
-  private async findReferences(
-    parsed: IParsedFile[],
-    knownSymbols: ISymbolDoc[],
-  ): Promise<IReferenceDoc[]> {
-    const names = new Set(knownSymbols.map((symbol) => symbol.name));
+  private async rebuildReferences(repoId: string): Promise<void> {
+    const symbolNames = await symbols.distinct("name", { repoId });
+    const names = new Set(symbolNames);
+    const docs = await files.find({ repoId, status: "indexed" }).toArray();
     const found: IReferenceDoc[] = [];
-    for (const { file } of parsed) {
-      if (file.status !== "indexed" || !this.isCode(file)) continue;
+    for (const file of docs) {
+      if (!this.isCode(file)) continue;
       for (const draft of this.referenceFinder.find(file.path, file.content, names))
-        found.push({ _id: crypto.randomUUID(), repoId: file.repoId, file: file.path, ...draft });
+        found.push({ _id: crypto.randomUUID(), repoId, file: file.path, ...draft });
       await letOthersRun();
     }
-    return found;
+    await references.deleteMany({ repoId });
+    if (found.length > 0) await references.insertMany(found);
+  }
+
+  private async countData(repoId: string): Promise<IRepoDoc["stats"]> {
+    const [fileCount, chunkCount, symbolCount] = await Promise.all([
+      files.countDocuments({ repoId, status: "indexed" }),
+      chunkCollection.countDocuments({ repoId }),
+      symbols.countDocuments({ repoId }),
+    ]);
+    return { files: fileCount, chunks: chunkCount, symbols: symbolCount };
+  }
+
+  private countChanges(diff: IFileDiff, parsed: IParsedFile[]) {
+    const failed = new Set(
+      parsed.filter(({ file }) => file.status === "error").map(({ file }) => file.path),
+    );
+    const countIndexed = (list: IRepoFile[]): number =>
+      list.filter(({ path }) => !failed.has(path)).length;
+    return {
+      added: countIndexed(diff.added),
+      updated: countIndexed(diff.updated),
+      deleted: diff.deleted.length,
+      skipped: diff.unchanged.length + failed.size,
+    };
   }
 
   private async embedChunks(chunks: Chunk[], jobId: string): Promise<void> {
@@ -222,7 +281,6 @@ export class RepoIndexer implements IIndexer {
   }
 
   private async fail(repoId: string, jobId: string, message: string): Promise<void> {
-    await this.removeData(repoId);
     const now = new Date();
     await repos.updateOne(
       { _id: repoId },

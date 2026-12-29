@@ -1,5 +1,5 @@
 import { basename, isAbsolute, resolve } from "node:path";
-import type { AddRepoRequest, AddRepoResponse, RepoSource } from "@codecompass/shared";
+import type { AddRepoRequest, AddRepoResponse, JobType, RepoSource } from "@codecompass/shared";
 import { MongoServerError } from "mongodb";
 import pLimit from "p-limit";
 import { env } from "../config/env.js";
@@ -29,29 +29,49 @@ export class RepoService implements IRepoService {
     if (existing && existing.status !== "failed") throw this.alreadyAdded();
 
     const repo = existing ?? this.createRepo(source, sourceKey);
-    const jobId = await this.save(repo, existing === null);
-    this.startIndexing(repo, jobId);
-    return { repoId: repo._id, jobId };
-  }
-
-  private async save(repo: IRepoDoc, isNew: boolean): Promise<string> {
     try {
-      if (isNew) await repos.insertOne(repo);
-      const jobId = await this.jobService.create(repo._id);
-      const { embedding } = this;
-      await repos.updateOne({ _id: repo._id }, { $set: { status: "pending", embedding } });
-      return jobId;
+      if (!existing) await repos.insertOne(repo);
+      const jobId = await this.startJob(repo, "index");
+      return { repoId: repo._id, jobId };
     } catch (error) {
-      if (error instanceof MongoServerError && error.code === DUPLICATE_KEY)
-        throw this.alreadyAdded();
-      throw error;
+      throw this.isDuplicate(error) ? this.alreadyAdded() : error;
     }
   }
 
-  private startIndexing(repo: IRepoDoc, jobId: string): void {
-    this.oneAtATime(() => this.indexer.run(repo, jobId)).catch((error: unknown) =>
+  async sync(repoId: string): Promise<AddRepoResponse> {
+    const repo = await repos.findOne({ _id: repoId });
+    if (!repo)
+      throw new AppError(HttpStatus.NotFound, "REPO_NOT_FOUND", "No repository with this ID");
+    if (repo.status === "pending" || repo.status === "indexing") throw this.busy();
+    if (!repo.lastIndexedSha)
+      throw new AppError(
+        HttpStatus.Conflict,
+        "REPO_NOT_INDEXED",
+        "This repository was never indexed. Please add it again",
+      );
+
+    // Vectors from two different models cannot be compared, so a new model needs a full index.
+    const sameModel = repo.embedding.model === this.embedding.model;
+    try {
+      const jobId = await this.startJob(repo, sameModel ? "sync" : "index");
+      return { repoId, jobId };
+    } catch (error) {
+      throw this.isDuplicate(error) ? this.busy() : error;
+    }
+  }
+
+  private async startJob(repo: IRepoDoc, type: JobType): Promise<string> {
+    const jobId = await this.jobService.create(repo._id, type);
+    const { embedding } = this;
+    await repos.updateOne({ _id: repo._id }, { $set: { status: "pending", embedding } });
+    this.oneAtATime(() => this.indexer.run(repo, jobId, type)).catch((error: unknown) =>
       console.error(`Job ${jobId} stopped unexpectedly:`, error),
     );
+    return jobId;
+  }
+
+  private isDuplicate(error: unknown): boolean {
+    return error instanceof MongoServerError && error.code === DUPLICATE_KEY;
   }
 
   private toSource({ url, path = "" }: AddRepoRequest): RepoSource {
@@ -86,6 +106,14 @@ export class RepoService implements IRepoService {
       updatedAt: now,
       lastIndexedAt: null,
     };
+  }
+
+  private busy(): AppError {
+    return new AppError(
+      HttpStatus.Conflict,
+      "REPO_BUSY",
+      "This repository is already being indexed",
+    );
   }
 
   private alreadyAdded(): AppError {

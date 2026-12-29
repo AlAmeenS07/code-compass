@@ -1,4 +1,4 @@
-import type { JobResponse } from "@codecompass/shared";
+import type { JobResponse, JobType } from "@codecompass/shared";
 import type { IJobDoc } from "../interfaces/models/job.interface.js";
 import type { IJobService } from "../interfaces/services/job-service.interface.js";
 import { jobs } from "../models/job.js";
@@ -9,11 +9,11 @@ import { HttpStatus } from "../utils/http-status.js";
 const INTERRUPTED = "The server stopped before this job finished. Please try again.";
 
 export class JobService implements IJobService {
-  async create(repoId: string): Promise<string> {
+  async create(repoId: string, type: JobType): Promise<string> {
     const job: IJobDoc = {
       _id: crypto.randomUUID(),
       repoId,
-      type: "index",
+      type,
       status: "queued",
       phase: null,
       progress: { totalFiles: 0, processedFiles: 0, totalChunks: 0, embeddedChunks: 0 },

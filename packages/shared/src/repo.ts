@@ -20,5 +20,7 @@ export const addRepoRequestSchema = z
   });
 export type AddRepoRequest = z.infer<typeof addRepoRequestSchema>;
 
+export const repoParamsSchema = z.object({ id: z.uuid() });
+
 export const addRepoResponseSchema = z.object({ repoId: z.string(), jobId: z.string() });
 export type AddRepoResponse = z.infer<typeof addRepoResponseSchema>;

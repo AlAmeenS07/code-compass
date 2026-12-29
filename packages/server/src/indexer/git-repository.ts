@@ -1,10 +1,13 @@
 import { readFile as readFromDisk } from "node:fs/promises";
 import { join } from "node:path";
-import { type SimpleGit, simpleGit } from "simple-git";
+import { type SimpleGit, type SimpleGitOptions, simpleGit } from "simple-git";
 import type { ILineRange } from "../interfaces/chunker/line-range.interface.js";
 import type { IRepoFile, IRepository } from "../interfaces/indexer/repository.interface.js";
 
-const CLONE_TIMEOUT_MS = 60_000;
+const DOWNLOAD_OPTIONS: Partial<SimpleGitOptions> = {
+  timeout: { block: 60_000 },
+  config: ["core.autocrlf=false", "core.longpaths=true"],
+};
 const MAX_COMMITS = 10;
 const MAX_BYTES = 1_000_000;
 const WANTED = /\.(ts|tsx|js|jsx|md)$|(^|\/)package\.json$/;
@@ -14,11 +17,15 @@ export class GitRepository implements IRepository {
   constructor(private readonly folder: string) {}
 
   async clone(source: string): Promise<void> {
-    const git = simpleGit({
-      timeout: { block: CLONE_TIMEOUT_MS },
-      config: ["core.autocrlf=false", "core.longpaths=true"],
-    });
+    const git = simpleGit(DOWNLOAD_OPTIONS);
     await git.clone(source, this.folder, ["--progress"]);
+  }
+
+  async pull(): Promise<void> {
+    const branch = await this.branch();
+    const git = simpleGit(this.folder, DOWNLOAD_OPTIONS);
+    await git.raw(["fetch", "--progress", "origin", branch]);
+    await git.raw(["reset", "--hard", "FETCH_HEAD"]);
   }
 
   headSha(): Promise<string> {
