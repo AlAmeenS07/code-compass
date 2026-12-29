@@ -1,6 +1,6 @@
 import { db } from "../db/mongo.js";
 
-export interface FileDoc {
+export interface IFileDoc {
   _id: string;
   repoId: string;
   path: string;
@@ -14,4 +14,4 @@ export interface FileDoc {
   skipReason: string | null;
 }
 
-export const files = db.collection<FileDoc>("files");
+export const files = db.collection<IFileDoc>("files");

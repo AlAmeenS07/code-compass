@@ -1,11 +1,8 @@
 import { createHash } from "node:crypto";
-import type { ChunkDoc } from "../models/chunk.js";
-import type { ChunkDraft } from "./chunker.js";
+import type { EnrichedChunk, IChunkDraft, IChunkEnricher } from "./chunker.js";
 
-export type EnrichedChunk = ChunkDraft & Pick<ChunkDoc, "header" | "searchText" | "contentHash">;
-
-export class ChunkEnricher {
-  enrich(file: string, chunk: ChunkDraft): EnrichedChunk {
+export class ChunkEnricher implements IChunkEnricher {
+  enrich(file: string, chunk: IChunkDraft): EnrichedChunk {
     const header = this.buildHeader(file, chunk);
     const text = `${header}\n${chunk.content}`;
     return {
@@ -16,7 +13,7 @@ export class ChunkEnricher {
     };
   }
 
-  private buildHeader(file: string, { parent, symbol, kind, part }: ChunkDraft): string {
+  private buildHeader(file: string, { parent, symbol, kind, part }: IChunkDraft): string {
     const sections = [`file ${file}`];
     if (parent) sections.push(`class ${parent}`);
     if (symbol) sections.push(`${kind} ${symbol}`);

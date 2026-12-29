@@ -1,18 +1,18 @@
-import type { ChunkDoc } from "../models/chunk.js";
+import type { IChunkDoc } from "../models/chunk.js";
 
-export type Chunk = Omit<ChunkDoc, "embedding">;
+export type Chunk = Omit<IChunkDoc, "embedding">;
 export type ScoredChunk = Chunk & { score: number };
 
-export interface ChunkFilter {
+export interface IChunkFilter {
   repoId: string;
 }
 
-export interface VectorStore {
+export interface IVectorStore {
   addChunks(chunks: Chunk[], signal?: AbortSignal): Promise<void>;
   search(
     query: string,
     k: number,
-    filter: ChunkFilter,
+    filter: IChunkFilter,
     signal?: AbortSignal,
   ): Promise<ScoredChunk[]>;
   deleteByRepo(repoId: string): Promise<void>;

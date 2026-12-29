@@ -1,25 +1,26 @@
 import { VECTOR_INDEX } from "../db/indexes.js";
-import type { Embedder } from "../indexer/embedder.js";
-import { type ChunkDoc, chunks as collection } from "../models/chunk.js";
-import type { Chunk, ChunkFilter, ScoredChunk, VectorStore } from "./vector-store.js";
+import type { IEmbedder } from "../indexer/embedder.js";
+import { chunks as collection, type IChunkDoc } from "../models/chunk.js";
+import type { Chunk, IChunkFilter, IVectorStore, ScoredChunk } from "./vector-store.js";
 
 const CANDIDATES_PER_RESULT = 20;
 
-export class MongoVectorStore implements VectorStore {
-  constructor(private readonly embedder: Embedder) {}
+export class MongoVectorStore implements IVectorStore {
+  constructor(private readonly embedder: IEmbedder) {}
 
   async addChunks(chunks: Chunk[], signal?: AbortSignal): Promise<void> {
     if (chunks.length === 0) return;
     const texts = chunks.map((chunk) => `${chunk.header}\n${chunk.content}`);
     const vectors = await this.embedder.embedDocuments(texts);
     signal?.throwIfAborted();
-    await collection.insertMany(chunks.map((chunk, i) => this.toDoc(chunk, vectors[i])));
+    const docs = chunks.map((chunk, i) => this.toDoc(chunk, vectors[i]));
+    await collection.insertMany(docs);
   }
 
   async search(
     query: string,
     k: number,
-    filter: ChunkFilter,
+    filter: IChunkFilter,
     signal?: AbortSignal,
   ): Promise<ScoredChunk[]> {
     const queryVector = await this.embedder.embedQuery(query);
@@ -31,7 +32,7 @@ export class MongoVectorStore implements VectorStore {
       limit: k,
       filter: { repoId: filter.repoId },
     };
-    return collection
+    const results = await collection
       .aggregate<ScoredChunk>(
         [
           { $vectorSearch: vectorSearch },
@@ -41,6 +42,7 @@ export class MongoVectorStore implements VectorStore {
         { signal },
       )
       .toArray();
+    return results;
   }
 
   async deleteByRepo(repoId: string): Promise<void> {
@@ -51,7 +53,7 @@ export class MongoVectorStore implements VectorStore {
     await collection.deleteMany({ repoId, file });
   }
 
-  private toDoc(chunk: Chunk, embedding: number[] | undefined): ChunkDoc {
+  private toDoc(chunk: Chunk, embedding: number[] | undefined): IChunkDoc {
     if (!embedding) throw new Error(`No vector for ${chunk.file}:L${chunk.startLine}`);
     return { ...chunk, embedding };
   }

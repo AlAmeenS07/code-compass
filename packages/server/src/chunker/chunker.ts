@@ -1,16 +1,22 @@
-import type { ChunkDoc } from "../models/chunk.js";
-import type { SymbolDoc } from "../models/symbol.js";
+import type { IChunkDoc } from "../models/chunk.js";
+import type { ISymbolDoc } from "../models/symbol.js";
 
-export type SymbolDraft = Omit<SymbolDoc, "_id" | "repoId" | "file" | "chunkId">;
+export type SymbolDraft = Omit<ISymbolDoc, "_id" | "repoId" | "file" | "chunkId">;
 
-export interface ChunkDraft
+export interface IChunkDraft
   extends Pick<
-    ChunkDoc,
+    IChunkDoc,
     "symbol" | "kind" | "parent" | "part" | "startLine" | "endLine" | "content" | "imports"
   > {
   symbols: SymbolDraft[];
 }
 
-export interface Chunker {
-  chunk(path: string, text: string): Promise<ChunkDraft[]>;
+export interface IChunker {
+  chunk(path: string, text: string): Promise<IChunkDraft[]>;
+}
+
+export type EnrichedChunk = IChunkDraft & Pick<IChunkDoc, "header" | "searchText" | "contentHash">;
+
+export interface IChunkEnricher {
+  enrich(file: string, chunk: IChunkDraft): EnrichedChunk;
 }

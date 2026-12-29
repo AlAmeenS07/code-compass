@@ -2,7 +2,7 @@ import { db } from "../db/mongo.js";
 
 export type SymbolKind = "function" | "class" | "method" | "interface" | "type" | "enum" | "const";
 
-export interface SymbolDoc {
+export interface ISymbolDoc {
   _id: string;
   repoId: string;
   name: string;
@@ -17,4 +17,4 @@ export interface SymbolDoc {
   chunkId: string;
 }
 
-export const symbols = db.collection<SymbolDoc>("symbols");
+export const symbols = db.collection<ISymbolDoc>("symbols");

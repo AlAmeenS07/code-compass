@@ -1,7 +1,7 @@
-import type { ReferenceDoc } from "../models/reference.js";
+import type { IReferenceDoc } from "../models/reference.js";
 
-export type ReferenceDraft = Omit<ReferenceDoc, "_id" | "repoId" | "file">;
+export type ReferenceDraft = Omit<IReferenceDoc, "_id" | "repoId" | "file">;
 
-export interface ReferenceFinder {
+export interface IReferenceFinder {
   find(path: string, text: string, knownNames: ReadonlySet<string>): ReferenceDraft[];
 }

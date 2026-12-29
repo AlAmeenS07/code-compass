@@ -1,12 +1,14 @@
-export interface RepoFile {
+export interface IRepoFile {
   path: string;
   blobSha: string;
 }
 
-export interface Repository {
+export interface IRepository {
   clone(source: string): Promise<void>;
   headSha(): Promise<string>;
   branch(): Promise<string>;
-  listFiles(): Promise<RepoFile[]>;
+  listFiles(): Promise<IRepoFile[]>;
   readFile(path: string): Promise<string>;
 }
+
+export type OpenRepository = (folder: string) => IRepository;

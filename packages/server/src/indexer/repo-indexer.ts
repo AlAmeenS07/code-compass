@@ -3,18 +3,16 @@ import { extname } from "node:path";
 import { setImmediate as letOthersRun } from "node:timers/promises";
 import type { JobPhase } from "@codecompass/shared";
 import pLimit from "p-limit";
-import { ChunkEnricher } from "../chunker/chunk-enricher.js";
-import type { Chunker } from "../chunker/chunker.js";
-import { type FileDoc, files } from "../models/file.js";
+import type { IChunkEnricher, IChunker } from "../chunker/chunker.js";
+import { files, type IFileDoc } from "../models/file.js";
 import { jobs } from "../models/job.js";
-import { type ReferenceDoc, references } from "../models/reference.js";
-import { type RepoDoc, repos } from "../models/repo.js";
-import { type SymbolDoc, symbols } from "../models/symbol.js";
-import type { Chunk, VectorStore } from "../retrieval/vector-store.js";
-import { GitRepository } from "./git-repository.js";
-import type { Indexer } from "./indexer.js";
-import type { ReferenceFinder } from "./reference-finder.js";
-import type { RepoFile, Repository } from "./repository.js";
+import { type IReferenceDoc, references } from "../models/reference.js";
+import { type IRepoDoc, repos } from "../models/repo.js";
+import { type ISymbolDoc, symbols } from "../models/symbol.js";
+import type { Chunk, IVectorStore } from "../retrieval/vector-store.js";
+import type { IIndexer } from "./indexer.js";
+import type { IReferenceFinder } from "./reference-finder.js";
+import type { IRepoFile, IRepository, OpenRepository } from "./repository.js";
 
 const FILES_AT_ONCE = 8;
 const CHUNKS_PER_BATCH = 8;
@@ -22,23 +20,23 @@ const BATCHES_AT_ONCE = 2;
 const MAX_FILE_ERRORS = 50;
 const MODULE_FOLDER = /(?:^|\/)(?:src|lib|packages\/[^/]+)\/(?!src\/|lib\/)([^/]+)\//;
 
-interface ParsedFile {
-  file: FileDoc;
+interface IParsedFile {
+  file: IFileDoc;
   chunks: Chunk[];
-  symbols: SymbolDoc[];
+  symbols: ISymbolDoc[];
 }
 
-export class RepoIndexer implements Indexer {
-  private readonly enricher = new ChunkEnricher();
-
+export class RepoIndexer implements IIndexer {
   constructor(
-    private readonly codeChunker: Chunker,
-    private readonly textChunker: Chunker,
-    private readonly referenceFinder: ReferenceFinder,
-    private readonly store: VectorStore,
+    private readonly openRepository: OpenRepository,
+    private readonly codeChunker: IChunker,
+    private readonly textChunker: IChunker,
+    private readonly enricher: IChunkEnricher,
+    private readonly referenceFinder: IReferenceFinder,
+    private readonly store: IVectorStore,
   ) {}
 
-  async run(repo: RepoDoc, jobId: string): Promise<void> {
+  async run(repo: IRepoDoc, jobId: string): Promise<void> {
     try {
       await this.index(repo, jobId);
     } catch (error) {
@@ -46,7 +44,7 @@ export class RepoIndexer implements Indexer {
     }
   }
 
-  private async index(repo: RepoDoc, jobId: string): Promise<void> {
+  private async index(repo: IRepoDoc, jobId: string): Promise<void> {
     const repoId = repo._id;
     await jobs.updateOne({ _id: jobId }, { $set: { status: "running", startedAt: new Date() } });
     await repos.updateOne({ _id: repoId }, { $set: { status: "indexing", updatedAt: new Date() } });
@@ -55,6 +53,7 @@ export class RepoIndexer implements Indexer {
     await this.removeData(repoId);
     const repository = await this.cloneFresh(repo);
     const commitSha = await repository.headSha();
+    const branch = await repository.branch();
 
     await this.setPhase(jobId, "parsing");
     const parsed = await this.parseFiles(repository, repoId, jobId, commitSha);
@@ -77,7 +76,7 @@ export class RepoIndexer implements Indexer {
       {
         $set: {
           status: "ready",
-          branch: await repository.branch(),
+          branch,
           lastIndexedSha: commitSha,
           stats: { files: indexed, chunks: chunks.length, symbols: foundSymbols.length },
           lastError: null,
@@ -93,19 +92,19 @@ export class RepoIndexer implements Indexer {
     );
   }
 
-  private async cloneFresh({ source, localPath }: RepoDoc): Promise<Repository> {
+  private async cloneFresh({ source, localPath }: IRepoDoc): Promise<IRepository> {
     await rm(localPath, { recursive: true, force: true });
-    const repository = new GitRepository(localPath);
+    const repository = this.openRepository(localPath);
     await repository.clone(source.type === "url" ? source.url : source.path);
     return repository;
   }
 
   private async parseFiles(
-    repository: Repository,
+    repository: IRepository,
     repoId: string,
     jobId: string,
     commitSha: string,
-  ): Promise<ParsedFile[]> {
+  ): Promise<IParsedFile[]> {
     const listed = await repository.listFiles();
     await jobs.updateOne({ _id: jobId }, { $set: { "progress.totalFiles": listed.length } });
 
@@ -122,12 +121,12 @@ export class RepoIndexer implements Indexer {
     );
   }
 
-  private createFile({ path, blobSha }: RepoFile, repoId: string, commitSha: string): FileDoc {
+  private createFile({ path, blobSha }: IRepoFile, repoId: string, commitSha: string): IFileDoc {
     return {
       _id: `${repoId}:${path}`,
       repoId,
       path,
-      language: extname(path).slice(1) as FileDoc["language"],
+      language: extname(path).slice(1) as IFileDoc["language"],
       module: MODULE_FOLDER.exec(path)?.[1] ?? "root",
       blobSha,
       content: "",
@@ -138,7 +137,7 @@ export class RepoIndexer implements Indexer {
     };
   }
 
-  private async parseFile(repository: Repository, file: FileDoc): Promise<ParsedFile> {
+  private async parseFile(repository: IRepository, file: IFileDoc): Promise<IParsedFile> {
     try {
       file.content = await repository.readFile(file.path);
       file.lineCount = file.content.split("\n").length;
@@ -146,7 +145,7 @@ export class RepoIndexer implements Indexer {
       const drafts = await chunker.chunk(file.path, file.content);
 
       const chunks: Chunk[] = [];
-      const found: SymbolDoc[] = [];
+      const found: ISymbolDoc[] = [];
       for (const draft of drafts) {
         const { symbols: symbolDrafts, ...chunk } = this.enricher.enrich(file.path, draft);
         const { repoId, path, module, commitSha } = file;
@@ -166,12 +165,12 @@ export class RepoIndexer implements Indexer {
       }
       return { file, chunks, symbols: found };
     } catch (error) {
-      const failed: FileDoc = { ...file, status: "error", skipReason: this.messageOf(error) };
+      const failed: IFileDoc = { ...file, status: "error", skipReason: this.messageOf(error) };
       return { file: failed, chunks: [], symbols: [] };
     }
   }
 
-  private async reportFile(jobId: string, { path, skipReason }: FileDoc): Promise<void> {
+  private async reportFile(jobId: string, { path, skipReason }: IFileDoc): Promise<void> {
     const errors = skipReason ? [{ file: path, message: skipReason }] : [];
     await jobs.updateOne(
       { _id: jobId },
@@ -183,11 +182,11 @@ export class RepoIndexer implements Indexer {
   }
 
   private async findReferences(
-    parsed: ParsedFile[],
-    knownSymbols: SymbolDoc[],
-  ): Promise<ReferenceDoc[]> {
+    parsed: IParsedFile[],
+    knownSymbols: ISymbolDoc[],
+  ): Promise<IReferenceDoc[]> {
     const names = new Set(knownSymbols.map((symbol) => symbol.name));
-    const found: ReferenceDoc[] = [];
+    const found: IReferenceDoc[] = [];
     for (const { file } of parsed) {
       if (file.status !== "indexed" || !this.isCode(file)) continue;
       for (const draft of this.referenceFinder.find(file.path, file.content, names))
@@ -244,7 +243,7 @@ export class RepoIndexer implements Indexer {
     await jobs.updateOne({ _id: jobId }, { $set: { phase } });
   }
 
-  private isCode({ language }: FileDoc): boolean {
+  private isCode({ language }: IFileDoc): boolean {
     return language !== "md" && language !== "json";
   }
 

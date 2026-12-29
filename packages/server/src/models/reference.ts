@@ -1,6 +1,6 @@
 import { db } from "../db/mongo.js";
 
-export interface ReferenceDoc {
+export interface IReferenceDoc {
   _id: string;
   repoId: string;
   name: string;
@@ -11,4 +11,4 @@ export interface ReferenceDoc {
   enclosingSymbol: string | null;
 }
 
-export const references = db.collection<ReferenceDoc>("references");
+export const references = db.collection<IReferenceDoc>("references");

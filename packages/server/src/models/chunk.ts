@@ -3,7 +3,7 @@ import type { SymbolKind } from "./symbol.js";
 
 export type ChunkKind = SymbolKind | "module" | "markdown" | "json";
 
-export interface ChunkDoc {
+export interface IChunkDoc {
   _id: string;
   repoId: string;
   file: string;
@@ -24,4 +24,4 @@ export interface ChunkDoc {
   embedding: number[];
 }
 
-export const chunks = db.collection<ChunkDoc>("chunks");
+export const chunks = db.collection<IChunkDoc>("chunks");

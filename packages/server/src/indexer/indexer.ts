@@ -1,5 +1,5 @@
-import type { RepoDoc } from "../models/repo.js";
+import type { IRepoDoc } from "../models/repo.js";
 
-export interface Indexer {
-  run(repo: RepoDoc, jobId: string): Promise<void>;
+export interface IIndexer {
+  run(repo: IRepoDoc, jobId: string): Promise<void>;
 }

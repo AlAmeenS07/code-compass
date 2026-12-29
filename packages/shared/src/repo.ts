@@ -8,3 +8,17 @@ export const repoSourceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("path"), path: z.string() }),
 ]);
 export type RepoSource = z.infer<typeof repoSourceSchema>;
+
+const repoUrlSchema = z
+  .url({ protocol: /^https$/, error: "Must be a valid https:// URL" })
+  .refine((url) => !/^https:\/\/[^/]*@/i.test(url), "Must not contain a username or password");
+
+export const addRepoRequestSchema = z
+  .strictObject({ url: repoUrlSchema.optional(), path: z.string().min(1).optional() })
+  .refine((body) => (body.url === undefined) !== (body.path === undefined), {
+    message: "Send either url or path",
+  });
+export type AddRepoRequest = z.infer<typeof addRepoRequestSchema>;
+
+export const addRepoResponseSchema = z.object({ repoId: z.string(), jobId: z.string() });
+export type AddRepoResponse = z.infer<typeof addRepoResponseSchema>;

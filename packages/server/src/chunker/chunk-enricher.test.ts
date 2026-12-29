@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ChunkEnricher } from "./chunk-enricher.js";
-import type { ChunkDraft } from "./chunker.js";
+import type { IChunkDraft } from "./chunker.js";
 
 const enricher = new ChunkEnricher();
 
-const chunk: ChunkDraft = {
+const chunk: IChunkDraft = {
   symbol: "createUser",
   kind: "method",
   parent: "UserService",
@@ -25,7 +25,7 @@ describe("ChunkEnricher", () => {
   });
 
   it("changes the hash only when the text changes", () => {
-    const hashOf = (changes: Partial<ChunkDraft>) =>
+    const hashOf = (changes: Partial<IChunkDraft>) =>
       enricher.enrich("src/user.service.ts", { ...chunk, ...changes }).contentHash;
 
     expect(hashOf({ startLine: 20, endLine: 23 })).toBe(hashOf({}));

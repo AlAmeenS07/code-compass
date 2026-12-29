@@ -1,8 +1,8 @@
 import { OllamaEmbeddings } from "@langchain/ollama";
-import type { Embedder } from "./embedder.js";
+import type { IEmbedder } from "./embedder.js";
 
-export class OllamaEmbedder implements Embedder {
-  readonly info: Embedder["info"];
+export class OllamaEmbedder implements IEmbedder {
+  readonly info: IEmbedder["info"];
   private readonly client: OllamaEmbeddings;
 
   constructor(

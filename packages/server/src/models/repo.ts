@@ -1,7 +1,7 @@
 import type { RepoSource, RepoStatus } from "@codecompass/shared";
 import { db } from "../db/mongo.js";
 
-export interface RepoDoc {
+export interface IRepoDoc {
   _id: string;
   name: string;
   source: RepoSource;
@@ -18,4 +18,4 @@ export interface RepoDoc {
   lastIndexedAt: Date | null;
 }
 
-export const repos = db.collection<RepoDoc>("repos");
+export const repos = db.collection<IRepoDoc>("repos");

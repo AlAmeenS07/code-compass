@@ -1,14 +1,14 @@
 import { readFile as readFromDisk } from "node:fs/promises";
 import { join } from "node:path";
 import { type SimpleGit, simpleGit } from "simple-git";
-import type { RepoFile, Repository } from "./repository.js";
+import type { IRepoFile, IRepository } from "./repository.js";
 
 const CLONE_TIMEOUT_MS = 60_000;
 const MAX_BYTES = 1_000_000;
 const WANTED = /\.(ts|tsx|js|jsx|md)$|(^|\/)package\.json$/;
 const IGNORED = /(^|\/)(node_modules|dist|build|coverage)\/|\.min\.js$/;
 
-export class GitRepository implements Repository {
+export class GitRepository implements IRepository {
   constructor(private readonly folder: string) {}
 
   async clone(source: string): Promise<void> {
@@ -27,7 +27,7 @@ export class GitRepository implements Repository {
     return this.git.revparse(["--abbrev-ref", "HEAD"]);
   }
 
-  async listFiles(): Promise<RepoFile[]> {
+  async listFiles(): Promise<IRepoFile[]> {
     const output = await this.git.raw(["ls-tree", "-r", "-l", "-z", "HEAD"]);
     return output.split("\0").flatMap((row) => this.parseRow(row));
   }
@@ -40,7 +40,7 @@ export class GitRepository implements Repository {
     return simpleGit(this.folder);
   }
 
-  private parseRow(row: string): RepoFile[] {
+  private parseRow(row: string): IRepoFile[] {
     const [info = "", path = ""] = row.split("\t");
     const [mode = "", , blobSha = "", size = ""] = info.split(/ +/);
     const isRegularFile = mode.startsWith("100");

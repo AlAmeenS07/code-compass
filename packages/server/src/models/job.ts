@@ -1,7 +1,7 @@
 import type { JobPhase, JobStatus, JobType } from "@codecompass/shared";
 import { db } from "../db/mongo.js";
 
-export interface JobDoc {
+export interface IJobDoc {
   _id: string;
   repoId: string;
   type: JobType;
@@ -21,4 +21,4 @@ export interface JobDoc {
   finishedAt: Date | null;
 }
 
-export const jobs = db.collection<JobDoc>("jobs");
+export const jobs = db.collection<IJobDoc>("jobs");

@@ -1,16 +1,16 @@
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
-import type { ChunkDraft, Chunker } from "./chunker.js";
+import type { IChunkDraft, IChunker } from "./chunker.js";
 
 const SPLIT_OPTIONS = { chunkSize: 2000, chunkOverlap: 0 };
 
-export class TextChunker implements Chunker {
+export class TextChunker implements IChunker {
   private readonly markdownSplitter = RecursiveCharacterTextSplitter.fromLanguage(
     "markdown",
     SPLIT_OPTIONS,
   );
   private readonly jsonSplitter = new RecursiveCharacterTextSplitter(SPLIT_OPTIONS);
 
-  async chunk(path: string, text: string): Promise<ChunkDraft[]> {
+  async chunk(path: string, text: string): Promise<IChunkDraft[]> {
     const isMarkdown = path.endsWith(".md");
     const splitter = isMarkdown ? this.markdownSplitter : this.jsonSplitter;
     const source = text.replace(/\r\n/g, "\n");

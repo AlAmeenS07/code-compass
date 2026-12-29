@@ -1,14 +1,17 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
+import { jobService } from "./container/container.js";
 import { ensureIndexes } from "./db/indexes.js";
 import { closeMongo, connectToMongo } from "./db/mongo.js";
+import { apiRoutes } from "./routes/api-routes.js";
 
 async function main(): Promise<void> {
   await connectToMongo();
   console.log("Connected to MongoDB");
   await ensureIndexes();
+  await jobService.failUnfinished();
 
-  const server = createApp().listen(env.PORT, () => {
+  const server = createApp(apiRoutes).listen(env.PORT, () => {
     console.log(`Server listening on http://localhost:${env.PORT}`);
   });
 

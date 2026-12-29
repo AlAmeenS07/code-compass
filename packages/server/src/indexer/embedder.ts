@@ -1,7 +1,7 @@
-import type { RepoDoc } from "../models/repo.js";
+import type { IRepoDoc } from "../models/repo.js";
 
-export interface Embedder {
-  readonly info: RepoDoc["embedding"];
+export interface IEmbedder {
+  readonly info: IRepoDoc["embedding"];
   embedDocuments(texts: string[]): Promise<number[][]>;
   embedQuery(text: string): Promise<number[]>;
 }

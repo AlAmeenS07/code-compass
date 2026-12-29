@@ -1,14 +1,18 @@
 const MAX_CHARS = 4000;
 
-export interface LineRange {
+export interface ILineRange {
   startLine: number;
   endLine: number;
 }
 
 export class StatementSplitter {
-  split(lines: string[], { startLine, endLine }: LineRange, statementLines: number[]): LineRange[] {
+  split(
+    lines: string[],
+    { startLine, endLine }: ILineRange,
+    statementLines: number[],
+  ): ILineRange[] {
     const totals = this.runningTotals(lines);
-    const ranges: LineRange[] = [];
+    const ranges: ILineRange[] = [];
     let start = startLine;
 
     while (this.sizeOf(totals, start, endLine) > MAX_CHARS) {

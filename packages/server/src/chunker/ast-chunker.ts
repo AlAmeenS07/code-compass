@@ -1,24 +1,24 @@
 import { type ClassDeclaration, Node, Project, type SourceFile, type Statement } from "ts-morph";
 import type { SymbolKind } from "../models/symbol.js";
-import type { ChunkDraft, Chunker, SymbolDraft } from "./chunker.js";
+import type { IChunkDraft, IChunker, SymbolDraft } from "./chunker.js";
 import { StatementSplitter } from "./split.js";
 
-interface FileInfo {
+interface IFileInfo {
   lines: string[];
   imports: string[];
   statementLines: number[];
 }
 
-type ChunkInfo = Pick<ChunkDraft, "symbol" | "kind" | "parent" | "symbols"> & { content?: string };
+type ChunkInfo = Pick<IChunkDraft, "symbol" | "kind" | "parent" | "symbols"> & { content?: string };
 
-export class AstChunker implements Chunker {
+export class AstChunker implements IChunker {
   private readonly project = new Project({
     useInMemoryFileSystem: true,
     compilerOptions: { allowJs: true },
   });
   private readonly splitter = new StatementSplitter();
 
-  async chunk(path: string, text: string): Promise<ChunkDraft[]> {
+  async chunk(path: string, text: string): Promise<IChunkDraft[]> {
     const source = this.project.createSourceFile(path, text, { overwrite: true });
     try {
       return this.collectChunks(source);
@@ -27,9 +27,9 @@ export class AstChunker implements Chunker {
     }
   }
 
-  private collectChunks(source: SourceFile): ChunkDraft[] {
+  private collectChunks(source: SourceFile): IChunkDraft[] {
     const file = this.readFileInfo(source);
-    const chunks: ChunkDraft[] = [];
+    const chunks: IChunkDraft[] = [];
     let leftovers: Statement[] = [];
 
     for (const statement of source.getStatements()) {
@@ -55,7 +55,7 @@ export class AstChunker implements Chunker {
     return chunks;
   }
 
-  private readFileInfo(source: SourceFile): FileInfo {
+  private readFileInfo(source: SourceFile): IFileInfo {
     const lines = source.getFullText().split(/\r?\n/);
     return {
       lines,
@@ -78,7 +78,7 @@ export class AstChunker implements Chunker {
       .map((statement) => statement.getStartLineNumber(true));
   }
 
-  private moduleChunks(statements: Statement[], file: FileInfo): ChunkDraft[] {
+  private moduleChunks(statements: Statement[], file: IFileInfo): IChunkDraft[] {
     const first = statements[0];
     const last = statements.at(-1);
     if (!first || !last) return [];
@@ -92,7 +92,7 @@ export class AstChunker implements Chunker {
     );
   }
 
-  private classChunks(node: ClassDeclaration, symbol: SymbolDraft, file: FileInfo): ChunkDraft[] {
+  private classChunks(node: ClassDeclaration, symbol: SymbolDraft, file: IFileInfo): IChunkDraft[] {
     const outline = { ...this.chunkInfo(symbol), content: this.classOutline(node) };
     const methods = node.getMethods().flatMap((method) => {
       const methodSymbol = this.toSymbol(method, method.getName(), "method", false, symbol.name);
@@ -105,7 +105,7 @@ export class AstChunker implements Chunker {
     return { symbol: symbol.name, kind: symbol.kind, parent: symbol.parent, symbols: [symbol] };
   }
 
-  private createChunks(first: Node, last: Node, info: ChunkInfo, file: FileInfo): ChunkDraft[] {
+  private createChunks(first: Node, last: Node, info: ChunkInfo, file: IFileInfo): IChunkDraft[] {
     const full = { startLine: first.getStartLineNumber(true), endLine: last.getEndLineNumber() };
     const ranges = info.content
       ? [full]
