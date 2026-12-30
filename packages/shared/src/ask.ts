@@ -21,11 +21,14 @@ export const askResponseSchema = z.object({
 });
 export type AskResponse = z.infer<typeof askResponseSchema>;
 
-export type AskProgressEvent =
-  | { type: "tool"; data: z.infer<typeof toolTraceSchema> }
-  | { type: "token"; data: { text: string } };
-
-export type AskEvent =
-  | AskProgressEvent
-  | { type: "done"; data: AskResponse }
-  | { type: "error"; data: { code: string; message: string } };
+export const askEventSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("tool"), data: toolTraceSchema }),
+  z.object({ type: z.literal("token"), data: z.object({ text: z.string() }) }),
+  z.object({ type: z.literal("done"), data: askResponseSchema }),
+  z.object({
+    type: z.literal("error"),
+    data: z.object({ code: z.string(), message: z.string() }),
+  }),
+]);
+export type AskEvent = z.infer<typeof askEventSchema>;
+export type AskProgressEvent = Extract<AskEvent, { type: "tool" | "token" }>;
