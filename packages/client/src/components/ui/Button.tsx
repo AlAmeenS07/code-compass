@@ -1,8 +1,12 @@
 import type { ComponentProps } from "react";
 
-export const buttonStyle =
-  "cursor-pointer rounded-md border border-line bg-subtle px-3 py-1 font-medium hover:bg-line/50";
+const baseStyle = "cursor-pointer rounded-md border px-3 py-1 font-medium disabled:opacity-60";
+const primaryStyle = `${baseStyle} border-success bg-success text-white hover:bg-success/90`;
 
-export function Button(props: ComponentProps<"button">) {
-  return <button type="button" className={buttonStyle} {...props} />;
+export const buttonStyle = `${baseStyle} border-line bg-subtle hover:bg-line/50`;
+
+type ButtonProps = ComponentProps<"button"> & { isPrimary?: boolean };
+
+export function Button({ isPrimary = false, ...props }: ButtonProps) {
+  return <button type="button" className={isPrimary ? primaryStyle : buttonStyle} {...props} />;
 }
