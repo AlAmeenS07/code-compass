@@ -1,6 +1,7 @@
 import { type ComponentProps, memo } from "react";
 import Markdown from "react-markdown";
 import type { Citation, Turn } from "../../hooks/useAsk";
+import { ToolTrace } from "./ToolTrace";
 
 const LINK = "#citation-";
 
@@ -15,7 +16,7 @@ type ChatTurnProps = { turn: Turn; onOpenCitation: (citation: Citation) => void 
 
 // memo: opening a citation or streaming a new answer does not redraw the older answers.
 export const ChatTurn = memo(function ChatTurn({ turn, onOpenCitation }: ChatTurnProps) {
-  const { question, answer, citations, status, error } = turn;
+  const { question, answer, citations, trace, status, error } = turn;
 
   const showLink = ({ href, children }: ComponentProps<"a">) => {
     const citation = href?.startsWith(LINK) && citations[Number(href.slice(LINK.length))];
@@ -34,7 +35,8 @@ export const ChatTurn = memo(function ChatTurn({ turn, onOpenCitation }: ChatTur
   return (
     <article className="rounded-md border border-line">
       <h2 className="border-b border-line bg-subtle px-4 py-2 font-semibold">{question}</h2>
-      <div className="p-4">
+      <div className="space-y-4 p-4">
+        <ToolTrace steps={trace} />
         {status === "asking" && !answer && (
           <p role="status" className="animate-pulse text-muted">
             Searching the code…

@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { askQuestion } from "../services/ask-service";
 
 export type Citation = AskResponse["citations"][number];
+export type ToolStep = AskResponse["trace"][number];
 
 export type Turn = {
   id: number;
   question: string;
   answer: string;
   citations: Citation[];
+  trace: ToolStep[];
   status: "asking" | "done" | "failed";
   error?: string;
 };
@@ -30,7 +32,7 @@ export function useAsk(repoId: string) {
     const { signal } = connection.current;
     setTurns((current) => [
       ...current,
-      { id: current.length, question, answer: "", citations: [], status: "asking" },
+      { id: current.length, question, answer: "", citations: [], trace: [], status: "asking" },
     ]);
     try {
       await askQuestion({ repoId, question }, (event) => updateLast(withEvent(event)), signal);
@@ -49,7 +51,7 @@ function withEvent(event: AskEvent) {
     switch (event.type) {
       case "tool":
         // Text before a tool call is not the answer.
-        return { ...turn, answer: "" };
+        return { ...turn, answer: "", trace: [...turn.trace, event.data] };
       case "token":
         return { ...turn, answer: turn.answer + event.data.text };
       case "done":
