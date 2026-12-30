@@ -1,0 +1,90 @@
+repo: https://github.com/immerjs/immer
+tag: v10.1.1
+commit: e2d222bd4fb26abded04075c936290715e9ee335
+
+questions:
+  # Core: scopes and the end of a recipe
+  - q: Why can a draft no longer be used after its recipe has finished?
+    expectFiles: [src/core/scope.ts]
+    expectSymbols: [revokeScope, revokeDraft]
+
+  - q: How does Immer keep track of one produce call running inside another?
+    expectFiles: [src/core/scope.ts]
+    expectSymbols: [enterScope, leaveScope]
+
+  - q: What happens if a recipe changes the draft and also returns a new value?
+    expectFiles: [src/core/finalize.ts]
+    expectSymbols: [processResult]
+
+  - q: How is the finished result protected from later changes?
+    expectFiles: [src/core/finalize.ts, src/utils/common.ts]
+    expectSymbols: [maybeFreeze, freeze]
+
+  # Core: proxies
+  - q: When a deeply nested value changes, how do its parents find out?
+    expectFiles: [src/core/proxy.ts]
+    expectSymbols: [markChanged]
+
+  - q: At what moment does a nested object become a draft of its own?
+    expectFiles: [src/core/proxy.ts]
+    expectSymbols: [objectTraps]
+
+  - q: How does Immer pick a different kind of draft for a Map, a Set and a plain object?
+    expectFiles: [src/core/immerClass.ts]
+    expectSymbols: [createProxy]
+
+  # Core: the public functions
+  - q: What does produce do when it only gets a function and no base state?
+    expectFiles: [src/core/immerClass.ts]
+    expectSymbols: [produce]
+
+  - q: How can I open a draft, change it over time and close it by hand?
+    expectFiles: [src/core/immerClass.ts]
+    expectSymbols: [createDraft, finishDraft]
+
+  - q: How can I print the present state of a draft while the recipe is still running?
+    expectFiles: [src/core/current.ts]
+    expectSymbols: [current]
+
+  # Helpers
+  - q: Which kinds of values can Immer turn into a draft?
+    expectFiles: [src/utils/common.ts]
+    expectSymbols: [isDraftable]
+
+  - q: How do I get the value that a draft had before any changes?
+    expectFiles: [src/utils/common.ts]
+    expectSymbols: [original]
+
+  - q: What is different about copying an object in strict mode?
+    expectFiles: [src/utils/common.ts]
+    expectSymbols: [shallowCopy]
+
+  - q: What happens when a feature is used but its plugin was never enabled?
+    expectFiles: [src/utils/plugins.ts]
+    expectSymbols: [getPlugin]
+
+  - q: How are error messages made shorter in production?
+    expectFiles: [src/utils/errors.ts]
+    expectSymbols: [die]
+
+  # Plugins
+  - q: How are patches created when items are added to or removed from an array?
+    expectFiles: [src/plugins/patches.ts]
+    expectSymbols: [generateArrayPatches]
+
+  - q: How does applying patches defend against prototype pollution?
+    expectFiles: [src/plugins/patches.ts]
+    expectSymbols: [applyPatches_]
+
+  - q: What happens inside a drafted Map when a key gets a new value?
+    expectFiles: [src/plugins/mapset.ts]
+    expectSymbols: [DraftMap]
+
+  - q: How does a drafted Set keep the order of its items?
+    expectFiles: [src/plugins/mapset.ts]
+    expectSymbols: [prepareSetCopy]
+
+  # Types
+  - q: Which TypeScript type turns a readonly type into a changeable one?
+    expectFiles: [src/types/types-external.ts]
+    expectSymbols: [Draft, WritableDraft]
