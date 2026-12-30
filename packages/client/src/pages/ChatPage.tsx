@@ -1,11 +1,12 @@
 import type { RepoResponse } from "@codecompass/shared";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { ChatTurn } from "../components/chat/ChatTurn";
+import { CodeViewer } from "../components/chat/CodeViewer";
 import { QuestionForm } from "../components/chat/QuestionForm";
 import { Button } from "../components/ui/Button";
 import { Message } from "../components/ui/Message";
-import { useAsk } from "../hooks/useAsk";
+import { type Citation, useAsk } from "../hooks/useAsk";
 import { useRepos } from "../hooks/useRepos";
 
 export function ChatPage() {
@@ -30,6 +31,7 @@ export function ChatPage() {
 
 function Chat({ repo }: { repo: RepoResponse }) {
   const { turns, ask, isAsking } = useAsk(repo.id);
+  const [citation, setCitation] = useState<Citation>();
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,14 +39,19 @@ function Chat({ repo }: { repo: RepoResponse }) {
   }, [turns]);
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">{repo.name}</h1>
-      {turns.length === 0 && <Message text="No questions yet. Ask one below." />}
-      {turns.map((turn) => (
-        <ChatTurn key={turn.id} turn={turn} />
-      ))}
-      <QuestionForm isAsking={isAsking} onAsk={ask} />
-      <div ref={end} />
+    <div className={citation && "lg:grid lg:grid-cols-2 lg:items-start lg:gap-6"}>
+      <div className="min-w-0 space-y-4">
+        <h1 className="text-2xl font-semibold">{repo.name}</h1>
+        {turns.length === 0 && <Message text="No questions yet. Ask one below." />}
+        {turns.map((turn) => (
+          <ChatTurn key={turn.id} turn={turn} onOpenCitation={setCitation} />
+        ))}
+        <QuestionForm isAsking={isAsking} onAsk={ask} />
+        <div ref={end} />
+      </div>
+      {citation && (
+        <CodeViewer repoId={repo.id} citation={citation} onClose={() => setCitation(undefined)} />
+      )}
     </div>
   );
 }

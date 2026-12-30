@@ -8,7 +8,7 @@ export function AppLayout() {
           CodeCompass
         </Link>
       </header>
-      <main className="mx-auto max-w-5xl p-6">
+      <main className="mx-auto max-w-7xl p-6">
         <Outlet />
       </main>
     </div>

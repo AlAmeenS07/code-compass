@@ -1,5 +1,8 @@
+import { type ComponentProps, memo } from "react";
 import Markdown from "react-markdown";
-import type { Turn } from "../../hooks/useAsk";
+import type { Citation, Turn } from "../../hooks/useAsk";
+
+const LINK = "#citation-";
 
 const markdownStyle = [
   "space-y-3 break-words leading-6",
@@ -8,8 +11,25 @@ const markdownStyle = [
   "[&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-subtle [&_pre]:p-3",
 ].join(" ");
 
-export function ChatTurn({ turn }: { turn: Turn }) {
-  const { question, answer, status, error } = turn;
+type ChatTurnProps = { turn: Turn; onOpenCitation: (citation: Citation) => void };
+
+// memo: opening a citation or streaming a new answer does not redraw the older answers.
+export const ChatTurn = memo(function ChatTurn({ turn, onOpenCitation }: ChatTurnProps) {
+  const { question, answer, citations, status, error } = turn;
+
+  const showLink = ({ href, children }: ComponentProps<"a">) => {
+    const citation = href?.startsWith(LINK) && citations[Number(href.slice(LINK.length))];
+    if (!citation) return <a href={href}>{children}</a>;
+    return (
+      <button
+        type="button"
+        className="cursor-pointer text-accent hover:underline"
+        onClick={() => onOpenCitation(citation)}
+      >
+        [{labelOf(citation)}]
+      </button>
+    );
+  };
 
   return (
     <article className="rounded-md border border-line">
@@ -27,9 +47,24 @@ export function ChatTurn({ turn }: { turn: Turn }) {
         )}
         <div className={markdownStyle}>
           {/* An image could send data to another site, and answers never need one. */}
-          <Markdown disallowedElements={["img"]}>{answer}</Markdown>
+          <Markdown disallowedElements={["img"]} components={{ a: showLink }}>
+            {withLinks(answer, citations)}
+          </Markdown>
         </div>
       </div>
     </article>
   );
+});
+
+function labelOf({ file, startLine, endLine }: Citation): string {
+  return `${file}:L${startLine}-L${endLine}`;
+}
+
+// Turns [index.js:L1-L2] into the Markdown link [index.js:L1-L2](#citation-0).
+function withLinks(answer: string, citations: Citation[]): string {
+  return citations.reduce((text, citation, index) => {
+    const label = `[${labelOf(citation)}]`;
+    const link = `${label}(${LINK}${index})`;
+    return text.replaceAll(`\`${label}\``, label).replaceAll(label, link);
+  }, answer);
 }

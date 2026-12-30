@@ -1,11 +1,14 @@
-import type { AskEvent } from "@codecompass/shared";
+import type { AskEvent, AskResponse } from "@codecompass/shared";
 import { useEffect, useRef, useState } from "react";
 import { askQuestion } from "../services/ask-service";
+
+export type Citation = AskResponse["citations"][number];
 
 export type Turn = {
   id: number;
   question: string;
   answer: string;
+  citations: Citation[];
   status: "asking" | "done" | "failed";
   error?: string;
 };
@@ -27,7 +30,7 @@ export function useAsk(repoId: string) {
     const { signal } = connection.current;
     setTurns((current) => [
       ...current,
-      { id: current.length, question, answer: "", status: "asking" },
+      { id: current.length, question, answer: "", citations: [], status: "asking" },
     ]);
     try {
       await askQuestion({ repoId, question }, (event) => updateLast(withEvent(event)), signal);
@@ -50,7 +53,12 @@ function withEvent(event: AskEvent) {
       case "token":
         return { ...turn, answer: turn.answer + event.data.text };
       case "done":
-        return { ...turn, answer: event.data.answer, status: "done" };
+        return {
+          ...turn,
+          answer: event.data.answer,
+          citations: event.data.citations,
+          status: "done",
+        };
       case "error":
         return fail(turn, event.data.message);
     }
