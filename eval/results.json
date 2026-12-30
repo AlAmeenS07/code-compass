@@ -1,0 +1,158 @@
+[
+  {
+    "configuration": "naive",
+    "q": "Why can a draft no longer be used after its recipe has finished?",
+    "foundFiles": [
+      "src/types/types-external.ts",
+      "website/docs/pitfalls.md",
+      "src/core/finalize.ts",
+      "website/docs/complex-objects.md",
+      "__tests__/draft.ts"
+    ],
+    "rawAnswer": "In Immer, a draft can no longer be used after its recipe has finished because **Immer revokes the draft once the `produce` recipe returns** (when not in production mode) [__tests__/base.js:L1165-L1165].\n\nThe mechanism and reasons behind this behavior are as follows:\n\n1. **Draft Revocation (`revokeScope` / `revokeDraft`):**\n   When a `produce` recipe finishes executing, Immer calls `processResult` [src/core/finalize.ts:L21-L52], which then calls `revokeScope` on the scope representing that `produce` call [src/core/finalize.ts:L47]. `revokeScope` iterates over all drafts created during that scope and revokes them [src/core/scope.ts:L58-L60]:\n   - For proxy-based objects and arrays, it invokes `state.revoke_()` [src/core/scope.ts:L75-L80], which calls JavaScript's built-in `Proxy.revoke()` method.\n   - For other state types, it sets `state.revoked_ = true` [src/core/scope.ts:L79].\n\n2. **Preventing Side Effects and Stale Mutations:**\n   Once a Proxy is revoked, any subsequent attempts to get or set properties on the draft throw an error (e.g., *TypeError: Cannot perform 'get' on a proxy that has been revoked*) [__tests__/regressions.js:L255-L255, __tests__/base.js:L1163-L1221]. This protects the integrity of Immer's immutable state paradigm by preventing accidental or asynchronous modifications to draft objects outside of the `produce` recipe scope where state transitions are controlled and finalized.",
+    "answer": "In Immer, a draft can no longer be used after its recipe has finished because **Immer revokes the draft once the `produce` recipe returns** (when not in production mode) [__tests__/base.js:L1165-L1165].\n\nThe mechanism and reasons behind this behavior are as follows:\n\n1. **Draft Revocation (`revokeScope` / `revokeDraft`):**\n   When a `produce` recipe finishes executing, Immer calls `processResult` [src/core/finalize.ts:L21-L52], which then calls `revokeScope` on the scope representing that `produce` call [src/core/finalize.ts:L47-L47]. `revokeScope` iterates over all drafts created during that scope and revokes them [src/core/scope.ts:L58-L60]:\n   - For proxy-based objects and arrays, it invokes `state.revoke_()` [src/core/scope.ts:L75-L80], which calls JavaScript's built-in `Proxy.revoke()` method.\n   - For other state types, it sets `state.revoked_ = true` [src/core/scope.ts:L79-L79].\n\n2. **Preventing Side Effects and Stale Mutations:**\n   Once a Proxy is revoked, any subsequent attempts to get or set properties on the draft throw an error (e.g., *TypeError: Cannot perform 'get' on a proxy that has been revoked*) [__tests__/regressions.js:L255-L255] [__tests__/base.js:L1163-L1221]. This protects the integrity of Immer's immutable state paradigm by preventing accidental or asynchronous modifications to draft objects outside of the `produce` recipe scope where state transitions are controlled and finalized.",
+    "citations": [
+      {
+        "file": "__tests__/base.js",
+        "startLine": 1165,
+        "endLine": 1165
+      },
+      {
+        "file": "src/core/finalize.ts",
+        "startLine": 21,
+        "endLine": 52
+      },
+      {
+        "file": "src/core/finalize.ts",
+        "startLine": 47,
+        "endLine": 47
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 58,
+        "endLine": 60
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 75,
+        "endLine": 80
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 79,
+        "endLine": 79
+      },
+      {
+        "file": "__tests__/regressions.js",
+        "startLine": 255,
+        "endLine": 255
+      },
+      {
+        "file": "__tests__/base.js",
+        "startLine": 1163,
+        "endLine": 1221
+      }
+    ],
+    "latencyMs": 26428,
+    "toolCalls": 4
+  },
+  {
+    "configuration": "ast",
+    "q": "Why can a draft no longer be used after its recipe has finished?",
+    "foundFiles": [
+      "src/immer.ts",
+      "src/core/immerClass.ts",
+      "src/types/types-external.ts",
+      "src/types/types-external.ts",
+      "src/immer.ts"
+    ],
+    "rawAnswer": "Once an Immer recipe finishes executing, its associated drafts can no longer be used because Immer explicitly **revokes** all drafts created during that `produce` call (or scope) [src/core/scope.ts:L58-L63]. \n\nWhen `processResult` concludes finalizing the result of a `produce` call, it calls `revokeScope(scope)` [src/core/finalize.ts:L21-L51]. This function iterates over all drafts created within that scope and executes `revokeDraft` [src/core/scope.ts:L58-L60]:\n* For ES Proxy-backed drafts, it calls `state.revoke_()`, which revokes the underlying JavaScript `Proxy` [src/core/scope.ts:L75-L78].\n* For ES5-backed or other states, it marks `state.revoked_ = true` [src/core/scope.ts:L79].\n\nIf you attempt to access or mutate a draft after the recipe has finished (for instance, if you accidentally leak a draft into an asynchronous process and try to use it later), JavaScript proxies that have been revoked will throw an error [src/utils/errors.ts:L11-L17]:\n> `Cannot use a proxy that has been revoked. Did you pass an object from inside an immer function to an async process?`\n\nThis design ensures immutability guarantees by preventing accidental or late mutations to state outside of a controlled Immer producer.",
+    "answer": "Once an Immer recipe finishes executing, its associated drafts can no longer be used because Immer explicitly **revokes** all drafts created during that `produce` call (or scope) [src/core/scope.ts:L58-L63]. \n\nWhen `processResult` concludes finalizing the result of a `produce` call, it calls `revokeScope(scope)` [src/core/finalize.ts:L21-L51]. This function iterates over all drafts created within that scope and executes `revokeDraft` [src/core/scope.ts:L58-L60]:\n* For ES Proxy-backed drafts, it calls `state.revoke_()`, which revokes the underlying JavaScript `Proxy` [src/core/scope.ts:L75-L78].\n* For ES5-backed or other states, it marks `state.revoked_ = true` [src/core/scope.ts:L79-L79].\n\nIf you attempt to access or mutate a draft after the recipe has finished (for instance, if you accidentally leak a draft into an asynchronous process and try to use it later), JavaScript proxies that have been revoked will throw an error [src/utils/errors.ts:L11-L17]:\n> `Cannot use a proxy that has been revoked. Did you pass an object from inside an immer function to an async process?`\n\nThis design ensures immutability guarantees by preventing accidental or late mutations to state outside of a controlled Immer producer.",
+    "citations": [
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 58,
+        "endLine": 63
+      },
+      {
+        "file": "src/core/finalize.ts",
+        "startLine": 21,
+        "endLine": 51
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 58,
+        "endLine": 60
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 75,
+        "endLine": 78
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 79,
+        "endLine": 79
+      },
+      {
+        "file": "src/utils/errors.ts",
+        "startLine": 11,
+        "endLine": 17
+      }
+    ],
+    "latencyMs": 28809,
+    "toolCalls": 5
+  },
+  {
+    "configuration": "ast-hybrid-rerank",
+    "q": "Why can a draft no longer be used after its recipe has finished?",
+    "foundFiles": [
+      "src/immer.ts",
+      "src/core/immerClass.ts",
+      "src/utils/errors.ts",
+      "__tests__/regressions.js",
+      "website/docs/pitfalls.md"
+    ],
+    "rawAnswer": "In Immer, a draft can no longer be used after its recipe has finished because Immer explicitly **revokes** the underlying JavaScript `Proxy` objects (or marks non-proxy drafts as revoked) once the recipe completes [src/core/scope.ts:L58-L63, src/core/scope.ts:L75-L80].\n\nWhen `produce` (or `finishDraft`) finishes executing:\n1. `processResult` finalizes the state and calls `revokeScope(scope)` [src/core/finalize.ts:L21-L52].\n2. `revokeScope` iterates over all drafts created in that scope and revokes them [src/core/scope.ts:L58-L63].\n3. For object and array drafts backed by `Proxy.revocable`, Immer invokes their `.revoke_()` function (`Proxy.revocable`'s built-in `revoke` method) [src/core/proxy.ts:L93-L95, src/core/scope.ts:L75-L78]. For other draft types, it sets `state.revoked_ = true` [src/core/scope.ts:L75-L79].\n\nOnce a proxy is revoked, any subsequent attempts to read from or write to it will throw an error (such as *\"Cannot use a proxy that has been revoked. Did you pass an object from inside an immer function to an async process?\"*) [src/utils/errors.ts:L12-L17]. \n\nThis mechanism prevents accidental mutations or asynchronous leaks of draft objects outside of the synchronous recipe execution window, ensuring that all state changes are strictly controlled and finalized during the `produce` call.",
+    "answer": "In Immer, a draft can no longer be used after its recipe has finished because Immer explicitly **revokes** the underlying JavaScript `Proxy` objects (or marks non-proxy drafts as revoked) once the recipe completes [src/core/scope.ts:L58-L63] [src/core/scope.ts:L75-L80].\n\nWhen `produce` (or `finishDraft`) finishes executing:\n1. `processResult` finalizes the state and calls `revokeScope(scope)` [src/core/finalize.ts:L21-L52].\n2. `revokeScope` iterates over all drafts created in that scope and revokes them [src/core/scope.ts:L58-L63].\n3. For object and array drafts backed by `Proxy.revocable`, Immer invokes their `.revoke_()` function (`Proxy.revocable`'s built-in `revoke` method) [src/core/proxy.ts:L93-L95] [src/core/scope.ts:L75-L78]. For other draft types, it sets `state.revoked_ = true` [src/core/scope.ts:L75-L79].\n\nOnce a proxy is revoked, any subsequent attempts to read from or write to it will throw an error (such as *\"Cannot use a proxy that has been revoked. Did you pass an object from inside an immer function to an async process?\"*) [src/utils/errors.ts:L12-L17]. \n\nThis mechanism prevents accidental mutations or asynchronous leaks of draft objects outside of the synchronous recipe execution window, ensuring that all state changes are strictly controlled and finalized during the `produce` call.",
+    "citations": [
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 58,
+        "endLine": 63
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 75,
+        "endLine": 80
+      },
+      {
+        "file": "src/core/finalize.ts",
+        "startLine": 21,
+        "endLine": 52
+      },
+      {
+        "file": "src/core/proxy.ts",
+        "startLine": 93,
+        "endLine": 95
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 75,
+        "endLine": 78
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 75,
+        "endLine": 79
+      },
+      {
+        "file": "src/utils/errors.ts",
+        "startLine": 12,
+        "endLine": 17
+      }
+    ],
+    "latencyMs": 33134,
+    "toolCalls": 4
+  }
+]

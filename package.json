@@ -11,11 +11,13 @@
   "scripts": {
     "test": "npm run build -w @codecompass/shared && npm run test --workspaces --if-present",
     "check": "biome check .",
-    "fix": "biome check --write ."
+    "fix": "biome check --write .",
+    "eval": "npm run build -w @codecompass/shared && tsx --env-file=.env --env-file=eval/eval.env eval/run.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }
