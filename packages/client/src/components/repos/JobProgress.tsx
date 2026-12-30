@@ -5,6 +5,16 @@ export function JobProgress({ jobId }: { jobId: string }) {
   const { data: job } = useJob(jobId);
   if (!job) return null;
 
+  if (job.finishedAt) {
+    if (job.type !== "sync" || !job.result) return null;
+    const { added, updated, deleted, skipped } = job.result;
+    return (
+      <p role="status" className="text-xs text-success">
+        Synced · {added} added, {updated} updated, {deleted} deleted, {skipped} skipped
+      </p>
+    );
+  }
+
   const { label, done, total } = describe(job);
   return (
     <div className="space-y-1">

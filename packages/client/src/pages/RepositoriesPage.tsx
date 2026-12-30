@@ -1,3 +1,4 @@
+import type { AddRepoResponse } from "@codecompass/shared";
 import { useState } from "react";
 import { AddRepoForm } from "../components/repos/AddRepoForm";
 import { RepoCard } from "../components/repos/RepoCard";
@@ -7,19 +8,24 @@ import { useRepos } from "../hooks/useRepos";
 
 export function RepositoriesPage() {
   const [jobIds, setJobIds] = useState<Record<string, string>>({});
+  const rememberJob = ({ repoId, jobId }: AddRepoResponse) =>
+    setJobIds((current) => ({ ...current, [repoId]: jobId }));
 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Repositories</h1>
-      <AddRepoForm
-        onAdded={({ repoId, jobId }) => setJobIds((current) => ({ ...current, [repoId]: jobId }))}
-      />
-      <RepoList jobIds={jobIds} />
+      <AddRepoForm onAdded={rememberJob} />
+      <RepoList jobIds={jobIds} onSyncStarted={rememberJob} />
     </div>
   );
 }
 
-function RepoList({ jobIds }: { jobIds: Record<string, string> }) {
+type RepoListProps = {
+  jobIds: Record<string, string>;
+  onSyncStarted: (started: AddRepoResponse) => void;
+};
+
+function RepoList({ jobIds, onSyncStarted }: RepoListProps) {
   const { data: repos, isPending, isError, error, refetch } = useRepos();
 
   if (isPending) return <Message text="Loading repositories…" />;
@@ -34,7 +40,7 @@ function RepoList({ jobIds }: { jobIds: Record<string, string> }) {
   return (
     <ul className="divide-y divide-line rounded-md border border-line">
       {repos.map((repo) => (
-        <RepoCard key={repo.id} repo={repo} jobId={jobIds[repo.id]} />
+        <RepoCard key={repo.id} repo={repo} jobId={jobIds[repo.id]} onSyncStarted={onSyncStarted} />
       ))}
     </ul>
   );

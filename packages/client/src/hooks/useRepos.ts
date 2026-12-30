@@ -1,6 +1,6 @@
 import type { RepoResponse } from "@codecompass/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { addRepo, listRepos } from "../services/repo-service";
+import { addRepo, deleteRepo, listRepos, syncRepo } from "../services/repo-service";
 
 export function isBusy({ status }: RepoResponse): boolean {
   return status === "pending" || status === "indexing";
@@ -16,9 +16,21 @@ export function useRepos() {
 }
 
 export function useAddRepo() {
+  return useRepoMutation(addRepo);
+}
+
+export function useSyncRepo() {
+  return useRepoMutation(syncRepo);
+}
+
+export function useDeleteRepo() {
+  return useRepoMutation(deleteRepo);
+}
+
+function useRepoMutation<Input, Result>(mutationFn: (input: Input) => Promise<Result>) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: addRepo,
+    mutationFn,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["repos"] }),
   });
 }

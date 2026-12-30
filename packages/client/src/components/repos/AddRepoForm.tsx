@@ -29,7 +29,7 @@ export function AddRepoForm({ onAdded }: { onAdded: (added: AddRepoResponse) => 
           value={source}
           onChange={(event) => setSource(event.target.value)}
         />
-        <Button type="submit" isPrimary disabled={isPending}>
+        <Button type="submit" variant="primary" disabled={isPending}>
           {isPending ? "Adding…" : "Add"}
         </Button>
       </div>
