@@ -1,20 +1,15 @@
-import { healthResponseSchema } from "@codecompass/shared";
-import { useEffect, useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter } from "react-router";
+import { AppRoutes } from "./routes/AppRoutes";
+
+const queryClient = new QueryClient();
 
 export function App() {
-  const [status, setStatus] = useState("checking...");
-
-  useEffect(() => {
-    fetch("/api/health")
-      .then((res) => res.json())
-      .then((data: unknown) => setStatus(healthResponseSchema.parse(data).status))
-      .catch(() => setStatus("unreachable"));
-  }, []);
-
   return (
-    <main>
-      <h1>CodeCompass</h1>
-      <p>Server: {status}</p>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }
