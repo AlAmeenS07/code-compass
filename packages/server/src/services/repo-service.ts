@@ -2,6 +2,7 @@ import { basename, isAbsolute, resolve } from "node:path";
 import type {
   AddRepoRequest,
   AddRepoResponse,
+  FileResponse,
   JobType,
   RepoResponse,
   RepoSource,
@@ -13,6 +14,7 @@ import type { IIndexer } from "../interfaces/indexer/indexer.interface.js";
 import type { IRepoDoc } from "../interfaces/models/repo.interface.js";
 import type { IJobService } from "../interfaces/services/job-service.interface.js";
 import type { IRepoService } from "../interfaces/services/repo-service.interface.js";
+import { files } from "../models/file.js";
 import { jobs } from "../models/job.js";
 import { repos } from "../models/repo.js";
 import { AppError } from "../utils/app-error.js";
@@ -76,6 +78,13 @@ export class RepoService implements IRepoService {
     } catch (error) {
       throw this.isDuplicate(error) ? this.busy() : error;
     }
+  }
+
+  async getFile(repoId: string, path: string): Promise<FileResponse> {
+    const file = await files.findOne({ repoId, path });
+    if (!file)
+      throw new AppError(HttpStatus.NotFound, "FILE_NOT_FOUND", "No indexed file at this path");
+    return { path: file.path, language: file.language, content: file.content };
   }
 
   private async findIdle(repoId: string): Promise<IRepoDoc> {

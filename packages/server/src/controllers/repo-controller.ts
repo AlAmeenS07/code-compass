@@ -1,4 +1,4 @@
-import { addRepoRequestSchema, repoParamsSchema } from "@codecompass/shared";
+import { addRepoRequestSchema, fileQuerySchema, repoParamsSchema } from "@codecompass/shared";
 import type { Request, Response } from "express";
 import type { IRepoController } from "../interfaces/controllers/repo-controller.interface.js";
 import type { IRepoService } from "../interfaces/services/repo-service.interface.js";
@@ -29,5 +29,12 @@ export class RepoController implements IRepoController {
     const { id } = repoParamsSchema.parse(req.params);
     const result = await this.repoService.sync(id);
     sendResponse(res, HttpStatus.Accepted, result);
+  };
+
+  getFile = async (req: Request, res: Response): Promise<void> => {
+    const { id } = repoParamsSchema.parse(req.params);
+    const { path } = fileQuerySchema.parse(req.query);
+    const file = await this.repoService.getFile(id, path);
+    sendResponse(res, HttpStatus.Ok, file);
   };
 }

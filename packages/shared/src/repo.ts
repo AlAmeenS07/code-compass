@@ -36,5 +36,14 @@ export type RepoResponse = z.infer<typeof repoResponseSchema>;
 
 export const repoParamsSchema = z.object({ id: z.uuid() });
 
+export const fileQuerySchema = z.object({ path: z.string().min(1) });
+
+export const fileResponseSchema = z.object({
+  path: z.string(),
+  language: z.enum(["ts", "tsx", "js", "jsx", "md", "json"]),
+  content: z.string(),
+});
+export type FileResponse = z.infer<typeof fileResponseSchema>;
+
 export const addRepoResponseSchema = z.object({ repoId: z.string(), jobId: z.string() });
 export type AddRepoResponse = z.infer<typeof addRepoResponseSchema>;
