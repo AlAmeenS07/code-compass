@@ -9,7 +9,55 @@ services:
       - mongo-config:/data/configdb
       - mongo-search:/data/mongot
 
+  server:
+    build:
+      context: .
+      dockerfile: packages/server/Dockerfile
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      CLIENT_ORIGIN: http://localhost:8080
+      # Its own database, because repositories added outside Docker have folders it cannot see.
+      MONGODB_URI: mongodb://mongodb:27017/codecompass_docker?directConnection=true
+      DATA_DIR: /data
+      # Reaches Ollama on this computer, or the optional ollama service below.
+      OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - repo-data:/data
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: wget -qO- http://127.0.0.1:4000/api/health
+      interval: 5s
+      start_period: 60s
+
+  client:
+    build:
+      context: .
+      dockerfile: packages/client/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      server:
+        condition: service_healthy
+
+  # Only for computers without Ollama: docker compose --profile ollama up
+  ollama:
+    image: ollama/ollama
+    profiles: [ollama]
+    entrypoint: sh -c "ollama serve & until ollama pull nomic-embed-text; do sleep 1; done; wait"
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+
 volumes:
   mongo-data:
   mongo-config:
   mongo-search:
+  repo-data:
+  ollama-data:
