@@ -154,5 +154,99 @@
     ],
     "latencyMs": 33134,
     "toolCalls": 4
+  },
+  {
+    "configuration": "naive",
+    "q": "How does Immer keep track of one produce call running inside another?",
+    "foundFiles": [
+      "src/immer.ts",
+      "src/immer.ts",
+      "website/docs/pitfalls.md",
+      "website/docs/introduction.md",
+      "src/core/immerClass.ts"
+    ],
+    "rawAnswer": "Based on the repository code, Immer keeps track of nested or running `produce` calls using **scopes** (`ImmerScope`) and a module-level pointer called `currentScope` [src/core/scope.ts:L12-L25].\n\nHere is how it works:\n\n1. **`ImmerScope` Object:** \n   Each `produce` call represents a distinct scope containing its own list of drafts (`drafts_`), configuration, and a reference to its parent scope (`parent_`) [src/core/scope.ts:L12-L23].\n\n2. **Entering a Scope:** \n   When `produce` is invoked, `enterScope(immer)` creates a new `ImmerScope` by passing the existing `currentScope` as its `parent_`. It then assigns this newly created scope to `currentScope` [src/core/scope.ts:L31-L44, src/core/scope.ts:L71-L73]:\n   ```ts\n   let currentScope: ImmerScope | undefined\n\n   function createScope(parent_: ImmerScope | undefined, immer_: Immer): ImmerScope {\n       return {\n           drafts_: [],\n           parent_,\n           immer_,\n           canAutoFreeze_: true,\n           unfinalizedDrafts_: 0\n       }\n   }\n\n   export function enterScope(immer: Immer) {\n       return (currentScope = createScope(currentScope, immer))\n   }\n   ```\n\n3. **Tracking Drafts per Scope:** \n   When new proxy drafts are created during a recipe (via `createProxy`), they register themselves into the current active scope's `drafts_` array [src/core/immerClass.ts:L215-L216]. Draft states also reference their scope via `scope_` [src/core/proxy.ts:L60].\n\n4. **Leaving / Exiting a Scope:** \n   Once the recipe function finishes (or throws an error), `leaveScope(scope)` restores `currentScope` back to the parent scope (`scope.parent_`) [src/core/scope.ts:L58-L69, src/core/immerClass.ts:L99-L103]:\n   ```ts\n   export function leaveScope(scope: ImmerScope) {\n       if (scope === currentScope) {\n           currentScope = scope.parent_\n       }\n   }\n   ```\n\n*(Note: No additional tools were needed to explain this behavior.)*",
+    "answer": "Based on the repository code, Immer keeps track of nested or running `produce` calls using **scopes** (`ImmerScope`) and a module-level pointer called `currentScope` [src/core/scope.ts:L12-L25].\n\nHere is how it works:\n\n1. **`ImmerScope` Object:** \n   Each `produce` call represents a distinct scope containing its own list of drafts (`drafts_`), configuration, and a reference to its parent scope (`parent_`) [src/core/scope.ts:L12-L23].\n\n2. **Entering a Scope:** \n   When `produce` is invoked, `enterScope(immer)` creates a new `ImmerScope` by passing the existing `currentScope` as its `parent_`. It then assigns this newly created scope to `currentScope` [src/core/scope.ts:L31-L44] [src/core/scope.ts:L71-L73]:\n   ```ts\n   let currentScope: ImmerScope | undefined\n\n   function createScope(parent_: ImmerScope | undefined, immer_: Immer): ImmerScope {\n       return {\n           drafts_: [],\n           parent_,\n           immer_,\n           canAutoFreeze_: true,\n           unfinalizedDrafts_: 0\n       }\n   }\n\n   export function enterScope(immer: Immer) {\n       return (currentScope = createScope(currentScope, immer))\n   }\n   ```\n\n3. **Tracking Drafts per Scope:** \n   When new proxy drafts are created during a recipe (via `createProxy`), they register themselves into the current active scope's `drafts_` array [src/core/immerClass.ts:L215-L216]. Draft states also reference their scope via `scope_` [src/core/proxy.ts:L60-L60].\n\n4. **Leaving / Exiting a Scope:** \n   Once the recipe function finishes (or throws an error), `leaveScope(scope)` restores `currentScope` back to the parent scope (`scope.parent_`) [src/core/scope.ts:L58-L69] [src/core/immerClass.ts:L99-L103]:\n   ```ts\n   export function leaveScope(scope: ImmerScope) {\n       if (scope === currentScope) {\n           currentScope = scope.parent_\n       }\n   }\n   ```\n\n*(Note: No additional tools were needed to explain this behavior.)*",
+    "citations": [
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 12,
+        "endLine": 25
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 12,
+        "endLine": 23
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 31,
+        "endLine": 44
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 71,
+        "endLine": 73
+      },
+      {
+        "file": "src/core/immerClass.ts",
+        "startLine": 215,
+        "endLine": 216
+      },
+      {
+        "file": "src/core/proxy.ts",
+        "startLine": 60,
+        "endLine": 60
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 58,
+        "endLine": 69
+      },
+      {
+        "file": "src/core/immerClass.ts",
+        "startLine": 99,
+        "endLine": 103
+      }
+    ],
+    "latencyMs": 8386,
+    "toolCalls": 6
+  },
+  {
+    "configuration": "ast",
+    "q": "How does Immer keep track of one produce call running inside another?",
+    "foundFiles": [
+      "src/immer.ts",
+      "website/docs/introduction.md",
+      "website/docs/introduction.md",
+      "src/core/immerClass.ts",
+      "src/immer.ts"
+    ],
+    "rawAnswer": "Immer keeps track of nested `produce` calls using a scope-based mechanism (`ImmerScope`) maintained via a module-level variable (`currentScope`) in `src/core/scope.ts`.\n\nHere is how it works based on the available code:\n- **Scopes representing `produce` calls**: Each `produce` call (or `createDraft` call) represents a scope, modeled as an `ImmerScope` object [src/core/scope.ts:L12-L23].\n- **Parent-child linkage**: When a new scope is entered, it links to the existing scope via its `parent_` property [src/core/scope.ts:L31-L37, src/core/scope.ts:L71-L73].\n- **Tracking current scope**: `enterScope` assigns the newly created scope (which points to the old scope as its parent) to `currentScope` [src/core/scope.ts:L71-L73]. \n- **Leaving scopes**: When a scope finishes, `leaveScope` restores `currentScope` back to the parent scope (`scope.parent_`) [src/core/scope.ts:L65-L69].\n\n*(Note: While the tool results showed where `enterScope` and `leaveScope` are defined and referenced, specific details of how `immerClass.ts` wraps the entire `produce` execution in `try/finally` blocks with `enterScope` and `leaveScope` were not fully read from the file due to tool limits).*",
+    "answer": "Immer keeps track of nested `produce` calls using a scope-based mechanism (`ImmerScope`) maintained via a module-level variable (`currentScope`) in `src/core/scope.ts`.\n\nHere is how it works based on the available code:\n- **Scopes representing `produce` calls**: Each `produce` call (or `createDraft` call) represents a scope, modeled as an `ImmerScope` object [src/core/scope.ts:L12-L23].\n- **Parent-child linkage**: When a new scope is entered, it links to the existing scope via its `parent_` property [src/core/scope.ts:L31-L37] [src/core/scope.ts:L71-L73].\n- **Tracking current scope**: `enterScope` assigns the newly created scope (which points to the old scope as its parent) to `currentScope` [src/core/scope.ts:L71-L73]. \n- **Leaving scopes**: When a scope finishes, `leaveScope` restores `currentScope` back to the parent scope (`scope.parent_`) [src/core/scope.ts:L65-L69].\n\n*(Note: While the tool results showed where `enterScope` and `leaveScope` are defined and referenced, specific details of how `immerClass.ts` wraps the entire `produce` execution in `try/finally` blocks with `enterScope` and `leaveScope` were not fully read from the file due to tool limits).*",
+    "citations": [
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 12,
+        "endLine": 23
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 31,
+        "endLine": 37
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 71,
+        "endLine": 73
+      },
+      {
+        "file": "src/core/scope.ts",
+        "startLine": 65,
+        "endLine": 69
+      }
+    ],
+    "latencyMs": 6926,
+    "toolCalls": 6
   }
 ]
